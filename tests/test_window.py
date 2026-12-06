@@ -7,7 +7,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from sound_scope.ui.main_window import ScopeWindow
+from scopesonic.ui.main_window import ScopeWindow
 from tests.fakes import FakeCapture
 
 
@@ -77,8 +77,8 @@ class SkinAndSettingsTests(WindowTestCase):
         first = self.make_window(slot=0)
         second = self.make_window(slot=1)
         self.assertNotEqual(first.pos(), second.pos())
-        self.assertEqual(first.windowTitle(), "sound-scope")
-        self.assertEqual(second.windowTitle(), "sound-scope #2")
+        self.assertEqual(first.windowTitle(), "scopesonic")
+        self.assertEqual(second.windowTitle(), "scopesonic #2")
 
     def test_close_signals_once(self):
         widget = self.make_window()

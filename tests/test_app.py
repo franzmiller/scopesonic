@@ -8,8 +8,8 @@ import textwrap
 import unittest
 from pathlib import Path
 
-from sound_scope.instances import claim_slot
-from sound_scope.settings import open_settings
+from scopesonic.instances import claim_slot
+from scopesonic.settings import open_settings
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -20,8 +20,8 @@ RUN_MAIN = textwrap.dedent("""
     from unittest.mock import patch
     from PySide6 import QtCore
     from tests.fakes import FakeCapture
-    from sound_scope import app
-    from sound_scope.ui.main_window import ScopeWindow
+    from scopesonic import app
+    from scopesonic.ui.main_window import ScopeWindow
 
     ini, hide_first = sys.argv[1], sys.argv[2] == "hide"
 
@@ -47,7 +47,7 @@ RUN_MAIN = textwrap.dedent("""
 
 HOLD_LOCK_AND_DIE = textwrap.dedent("""
     import os, sys
-    from sound_scope.instances import claim_slot
+    from scopesonic.instances import claim_slot
     slot, lock = claim_slot(sys.argv[1])
     assert slot == 0
     os._exit(0)  # Exit without releasing the lock, like a crash.

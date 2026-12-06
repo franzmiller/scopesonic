@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PySide6 import QtCore
 
-from sound_scope.settings import migrate_legacy_settings
+from scopesonic.settings import migrate_legacy_settings
 
 
 class LegacyMigrationTests(unittest.TestCase):
@@ -12,25 +12,35 @@ class LegacyMigrationTests(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         ini = QtCore.QSettings.Format.IniFormat
-        self.legacy = QtCore.QSettings(str(Path(directory.name) / "legacy.ini"), ini)
+        self.newer = QtCore.QSettings(str(Path(directory.name) / "newer.ini"), ini)
+        self.older = QtCore.QSettings(str(Path(directory.name) / "older.ini"), ini)
         self.current = QtCore.QSettings(str(Path(directory.name) / "current.ini"), ini)
+        self.legacy = [self.newer, self.older]
 
     def test_moves_everything_including_other_instances(self):
-        self.legacy.setValue("skin", "Circular")
-        self.legacy.setValue("geometry", QtCore.QByteArray(b"\x01\x02\xff"))
-        self.legacy.setValue("instance1/skin", "Compact")
+        self.older.setValue("skin", "Circular")
+        self.older.setValue("geometry", QtCore.QByteArray(b"\x01\x02\xff"))
+        self.older.setValue("instance1/skin", "Compact")
         self.assertTrue(migrate_legacy_settings(self.legacy, self.current))
         self.assertEqual(self.current.value("skin"), "Circular")
         self.assertEqual(self.current.value("geometry"), QtCore.QByteArray(b"\x01\x02\xff"))
         self.assertEqual(self.current.value("instance1/skin"), "Compact")
-        self.assertEqual(self.legacy.allKeys(), [])
+        self.assertEqual(self.older.allKeys(), [])
+
+    def test_prefers_the_newest_earlier_name(self):
+        self.newer.setValue("skin", "Compact")
+        self.older.setValue("skin", "Circular")
+        self.assertTrue(migrate_legacy_settings(self.legacy, self.current))
+        self.assertEqual(self.current.value("skin"), "Compact")
+        self.assertEqual(self.newer.allKeys(), [])
+        self.assertEqual(self.older.value("skin"), "Circular")
 
     def test_does_not_overwrite_current_settings(self):
-        self.legacy.setValue("skin", "Circular")
+        self.older.setValue("skin", "Circular")
         self.current.setValue("skin", "Studio")
         self.assertFalse(migrate_legacy_settings(self.legacy, self.current))
         self.assertEqual(self.current.value("skin"), "Studio")
-        self.assertEqual(self.legacy.value("skin"), "Circular")
+        self.assertEqual(self.older.value("skin"), "Circular")
 
     def test_nothing_to_move(self):
         self.assertFalse(migrate_legacy_settings(self.legacy, self.current))

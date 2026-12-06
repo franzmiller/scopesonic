@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from sound_scope import system_stats
+from scopesonic import system_stats
 
 
 class StatsTests(unittest.TestCase):

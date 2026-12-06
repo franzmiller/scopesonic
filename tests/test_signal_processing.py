@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from sound_scope.signal_processing import snapshot
+from scopesonic.signal_processing import snapshot
 
 
 class SnapshotTests(unittest.TestCase):

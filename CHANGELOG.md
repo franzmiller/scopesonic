@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.2.0
+
+### Changed
+- Renamed from sound-scope to `scopesonic`. The Python package is now `scopesonic`, so
+  start it with `python -m scopesonic`, and the silent launcher is now
+  `Launch scopesonic.vbs`.
+- Saved settings now live under the `scopesonic` name. Settings from either earlier name
+  move across automatically on first launch.
+
 ## 3.1.0
 
 ### Changed

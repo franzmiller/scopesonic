@@ -1,10 +1,10 @@
-"""Where saved settings live, including those from before the rename."""
+"""Where saved settings live, including those from before the renames."""
 from PySide6 import QtCore
 
 from . import SETTINGS_APP, SETTINGS_ORG
 
-LEGACY_ORG = "VoltScope"
-LEGACY_APP = "VoltScope"
+# Earlier product names, newest first.
+LEGACY_NAMES = (("sound-scope", "sound-scope"), ("VoltScope", "VoltScope"))
 
 
 def open_settings(slot):
@@ -20,20 +20,24 @@ def open_settings(slot):
 
 
 def migrate_legacy_settings(legacy=None, current=None):
-    """Move settings saved under the old product name, once. Returns True if it did.
+    """Move settings saved under the newest earlier name, once. Returns True if it did.
 
     Existing current settings always win, so this can't overwrite newer choices.
     """
-    legacy = legacy or QtCore.QSettings(LEGACY_ORG, LEGACY_APP)
-    current = current or QtCore.QSettings(SETTINGS_ORG, SETTINGS_APP)
-    keys = legacy.allKeys()
-    if not keys or current.allKeys():
+    if legacy is None:
+        legacy = [QtCore.QSettings(org, app) for org, app in LEGACY_NAMES]
+    if current is None:
+        current = QtCore.QSettings(SETTINGS_ORG, SETTINGS_APP)
+    if current.allKeys():
         return False
-    for key in keys:
-        current.setValue(key, legacy.value(key))
+    source = next((settings for settings in legacy if settings.allKeys()), None)
+    if source is None:
+        return False
+    for key in source.allKeys():
+        current.setValue(key, source.value(key))
     current.sync()
     if current.status() != QtCore.QSettings.Status.NoError:
         return False  # Keep the old settings if the copy may not have been saved.
-    legacy.clear()
-    legacy.sync()
+    source.clear()
+    source.sync()
     return True
