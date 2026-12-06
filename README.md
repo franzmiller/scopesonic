@@ -1,0 +1,194 @@
+# Volt Scope — Windows desktop audio widget
+
+A resizable oscilloscope with optional always-on-top mode: fresh audio snapshots
+at 1, 5, 10, 20, 30, or 60 FPS, held until the next update. Captures the combined Windows audio on **one
+selected playback output**. Audio is kept in memory, never recorded to disk.
+
+## Run on Windows 10
+
+1. Copy this entire folder from Kali to Windows (for example, using your VM's
+   shared folder).
+2. Install **64-bit Python 3.14** (the regular build, not free-threaded) from
+   python.org, including the Python launcher. To use another version (3.11 or later),
+   change `py -3.14` in `start.bat`.
+3. Double-click `start.bat`. On first launch it creates a local `.venv` and
+   downloads the dependencies. Internet access is needed for installation.
+4. Select the Volt 2 playback entry in the widget and play some Windows audio.
+   Start with a browser or music player to verify capture.
+
+The launcher checks dependencies on subsequent runs. To launch without that
+step or a console window, double-click **Launch Volt Scope.vbs** after the first
+setup. It starts the virtual environment's `pythonw.exe` independently and exits.
+You can make a desktop shortcut to this launcher. Keep `start.bat` for setup and
+troubleshooting, since it shows diagnostic output.
+
+The widget uses a tool-window style, so it has no normal Windows taskbar button
+or Alt+Tab entry. A **system-tray icon** (possibly in the tray's hidden-icons
+arrow) provides Show scope, Hide scope, and Quit. Double-click the tray icon to
+bring the scope forward. The title-strip minimize button hides to the tray;
+the close button exits. If Windows disables VBScript, make a shortcut targeting
+`"C:\path\to\volt-scope\.venv\Scripts\pythonw.exe" -m volt_scope`, with **Start in** set
+to `C:\path\to\volt-scope`, instead. Substitute your actual folder paths.
+
+Closing the widget, or choosing Quit from the tray, ends the program. Hiding it to the
+tray stops rendering and stats updates until you show it again, but audio capture keeps
+running so the trace is current as soon as it reappears.
+
+## Running several copies
+
+Launch again to open another widget, for example one in each corner of the screen. Each
+running copy is numbered in the order it claims a slot, has its own tray icon ("#2" and
+so on in the tooltip), and remembers its own skin, position and settings. The next time
+you launch that many copies, each picks up the settings of its slot.
+
+## Volt 2 and ASIO
+
+WASAPI loopback observes the Windows playback mix for the selected device.
+Selecting Volt 2 does **not** turn this into an ASIO output tap. A DAW using
+the Volt's ASIO driver can bypass that Windows mix, so its audio may not appear.
+Hardware direct monitoring likewise is not part of the Windows playback mix.
+This prototype does not open or alter your ASIO driver settings.
+
+If you need the DAW waveform later, the next step is a DAW-side audio send or
+virtual routing arrangement that exposes that signal to a capture endpoint.
+Do not assume the Volt 2 has a hardware loopback endpoint. For now, test with
+ordinary Windows playback; if the DAW holds the device exclusively, close it
+while testing. Audio routed to another device (such as HDMI) is not included.
+
+## Controls
+
+- **Skin:** Studio has the full controls and labeled axes. Compact is a small
+  rectangular scope. Circular is a round widget with a glowing
+  rim and a clean face (no rings or crosshairs); the trace still shows time horizontally and amplitude
+  vertically (it is not a polar or stereo vectorscope).
+- **FPS:** 1 retains the original snapshot behavior. Try 30 FPS for a live view,
+  or 60 FPS for faster refresh. Actual cadence depends on CPU, Windows scheduling,
+  and audio delivery. Time zoom remains independent of refresh rate.
+- **Stay on top:** toggle whether the widget stays above ordinary windows.
+- **System stats:** optional small overall CPU and RAM percentages, plus network
+  receive (↓) and send (↑) throughput. Updates every **two seconds**, independently
+  of audio FPS and Freeze. Toggle it in Studio or the right-click menu; the choice
+  is saved. Figures describe the machine running the widget (your Windows host).
+  Network throughput is aggregated across interfaces, not a percentage of link
+  capacity; VPN/virtual adapters may count the same traffic more than once.
+  K/M/G represent binary multiples of bytes per second. The first sample appears
+  after two seconds. Monitoring needs `psutil`, included in requirements.txt.
+- **Compact / Circular interaction:** drag anywhere on the face to move;
+  **Shift+drag** to resize (drag to the right to enlarge a circle). Right-click
+  for skins, refresh rates, colors, freeze, stay-on-top, size presets, and Close.
+  Choose **All settings (Studio)** to return to the full controls.
+- **Time in ms:** duration across the entire graph, 0.5–50 ms. Mouse wheel over
+  the graph zooms the same setting. Defaults to 5 ms.
+- **Gain:** vertical zoom, independent of playback volume. At 4× gain the Studio
+  amplitude axis spans ±0.25, so it always reads the true level as a fraction of full
+  scale (FS). Anything outside the view is clipped visually, not changed in playback.
+- **Left / Right / Mix / Stereo:** channel display. Mix averages channels and
+  may cancel opposite-phase content. Stereo displays the first two channels.
+- **Trigger:** align the beginning near a recent rising zero crossing. Uses
+  the first displayed channel. Falls back to the newest window when no crossing
+  exists; complex music will not necessarily look stable.
+- **Freeze:** hold the current snapshot. Time zoom and gain still work.
+- **Theme:** Volt neon, Cyberpunk, Amber CRT, Ice, Matrix, or Custom.
+- **Colors…:** opens one settings dialog with buttons for background and each
+  trace. Pick colors, then press OK in the settings dialog to apply them; Cancel
+  leaves the previous scheme intact. Uses non-native Qt color pickers, and opens
+  after the right-click popup releases its mouse grab.
+- **Controls:** hide the settings to make a cleaner compact widget.
+- Drag the title strip to move; drag the lower-right grip to resize.
+- **Refresh outputs:** retry capture or update the selection. If you plug in a
+  new interface and it does not appear, restart the widget; PortAudio's device
+  enumeration may remain cached for the lifetime of the process.
+
+Each skin's position and size, selected skin, refresh rate, stay-on-top choice,
+colors, device preference, time zoom, gain and channel settings
+are saved when the widget closes, under `HKEY_CURRENT_USER\Software\VoltScope`.
+Extra copies save under `instance1`, `instance2` and so on inside that key.
+
+## Seeing a couple of cycles
+
+Use `window_ms = 2000 / frequency_Hz` for approximately two cycles:
+
+| Tone | Window |
+| --- | --- |
+| 100 Hz | 20 ms |
+| 440 Hz | 4.55 ms |
+| 1 kHz | 2 ms |
+
+This is manual time zoom, not pitch-tracking auto-zoom. Music has overlapping
+frequencies and doesn't always have a single repeating cycle. The widget samples
+the recent waveform at the selected refresh rate; it is not an overview of all
+audio between updates. Timer timing is approximate, not a precision measurement
+clock. The capture buffer retains recent audio across refreshes, allowing longer
+time windows even at high FPS. If capture stops delivering audio for half a
+second, the trace clears (unless frozen).
+
+## Optional standalone EXE
+
+On **Windows**, in this folder after setup:
+
+```bat
+.venv\Scripts\python.exe -m pip install pyinstaller
+.venv\Scripts\python.exe -m PyInstaller --noconfirm --onefile --windowed --name VoltScope --paths . --collect-all pyaudiowpatch volt_scope\__main__.py
+```
+
+The result is `dist\VoltScope.exe`. Building the Windows executable from Kali
+is not supported by this workflow.
+
+## Updating an existing Windows copy
+
+Close the widget and confirm no old copy is still running. Versions before 3.0.1 left a
+hidden `pythonw.exe` behind after closing, so end any of those that are running from
+this folder in Task Manager. Then replace the folder's contents with the new version,
+keeping `.venv`, and delete the old `scope.py`, `signal_processing.py` and
+`system_stats.py` if they're still there. Your saved settings carry over. Run `start.bat`
+once, then use `Launch Volt Scope.vbs` as usual.
+
+## Development
+
+```text
+volt_scope/
+  __init__.py           version and product name
+  app.py                startup and shutdown
+  capture.py            WASAPI loopback capture and rolling buffer
+  instances.py          slots that let several copies run together
+  signal_processing.py  picks the window to display, and the trigger
+  system_stats.py       CPU, RAM and network sampling
+  themes.py             color themes
+  ui/
+    main_window.py      the window: connects everything below
+    controls.py         settings panel, and loading and saving its values
+    plot_view.py        rectangular face (Studio, Compact)
+    round_view.py       circular face
+    gestures.py         drag, Shift+drag resize and wheel zoom on the faces
+    color_dialog.py     custom color editor
+tests/                  run offscreen with synthetic audio
+docs/history/           raw AI session logs, kept out of git
+```
+
+Audio flows one way: `Capture` fills a rolling buffer on its own thread, then on each
+timer tick `ScopeWindow` reads it, `snapshot()` picks the window to draw, and the faces
+draw it.
+
+Set up on Linux or Windows, then run the tests and linter from the project folder:
+
+```text
+python -m venv .venv
+.venv/bin/pip install -e ".[dev]"     (Windows: .venv\Scripts\pip)
+.venv/bin/python -m unittest
+.venv/bin/ruff check .
+```
+
+The app itself only starts on Windows, but the tests run anywhere, using a fake capture
+source and no display. They can't cover real WASAPI capture, window masking or desktop
+interaction. Check those on Windows: browser playback, silence, switching outputs,
+drag and resize, the circular clip, hiding to the tray, closing (the process should
+leave Task Manager) and running two copies.
+
+**Common changes:**
+- **Add a color theme:** add a line to `PRESETS` in `themes.py`.
+- **Add a release:** update `__version__` in `volt_scope/__init__.py` and `CHANGELOG.md`.
+- **Rename the product:** change `APP_NAME` and `APP_ID` in `volt_scope/__init__.py`,
+  rename the `volt_scope` folder (package code uses relative imports, so only
+  `__main__.py`, the tests and the launchers name it), and update `pyproject.toml`, the
+  launchers and this README. Leave `SETTINGS_ORG` and `SETTINGS_APP` alone unless you
+  also migrate users' saved settings.

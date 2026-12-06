@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "volt-scope"
+description = "Desktop oscilloscope widget for the sound card's output"
+readme = "README.md"
+requires-python = ">=3.11"
+dynamic = ["version", "dependencies"]
+
+[project.optional-dependencies]
+dev = ["ruff"]
+
+[project.gui-scripts]
+volt-scope = "volt_scope.app:main"
+
+[tool.setuptools.packages.find]
+include = ["volt_scope*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "volt_scope.__version__" }
+dependencies = { file = ["requirements.txt"] }
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.ruff_cache/
+
+# PyInstaller
+build/
+dist/
+*.spec
+
+# Raw AI session logs: these include local paths and home-directory listings
+docs/history/

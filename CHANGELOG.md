@@ -1,0 +1,18 @@
+# Changelog
+
+## 3.0.1
+
+### Fixed
+- Closing the widget now ends the process. Previously a hidden `pythonw.exe` stayed
+  behind with no window or tray icon, keeping the program's files locked.
+- The time axis no longer reads "mms" with rescaled numbers below 1 ms.
+- The amplitude axis now shows the true signal level at any gain. Gain zooms the view
+  instead of multiplying the plotted data.
+
+### Changed
+- Hiding or minimizing the widget stops rendering and stats sampling. Audio capture
+  keeps running.
+- Each running copy now has its own saved settings. A new copy opens away from the
+  first, and copies after the first are numbered ("#2") in the title and tray tooltip.
+- The code is now the `volt_scope` package. Start it with `python -m volt_scope`.
+  `scope.py` is gone.
