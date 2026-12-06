@@ -7,6 +7,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from scopesonic.themes import Theme
 from scopesonic.ui.main_window import ScopeWindow
 from tests.fakes import FakeCapture
 
@@ -30,8 +31,8 @@ class WindowTestCase(unittest.TestCase):
         return window
 
 
-class SkinAndSettingsTests(WindowTestCase):
-    def test_skins_live_rate_freeze_and_settings(self):
+class ModeAndSettingsTests(WindowTestCase):
+    def test_modes_live_rate_freeze_and_settings(self):
         widget = self.make_window()
         controls = widget.controls
         self.assertTrue(widget.windowFlags() & QtCore.Qt.WindowType.Tool)
@@ -55,19 +56,19 @@ class SkinAndSettingsTests(WindowTestCase):
         controls.pin.setChecked(False)
         self.assertFalse(widget.windowFlags() & QtCore.Qt.WindowType.WindowStaysOnTopHint)
         for name in ("Compact", "Circular", "Studio", "Circular"):
-            controls.skin.setCurrentText(name)
+            controls.mode.setCurrentText(name)
             self.app.processEvents()
             self.assertFalse(widget.grab().isNull())
             self.assertEqual(widget.round_view.isVisible(), name == "Circular")
         widget.resize(320, 320)
-        controls.skin.setCurrentText("Studio")
-        controls.skin.setCurrentText("Circular")
+        controls.mode.setCurrentText("Studio")
+        controls.mode.setCurrentText("Circular")
         self.assertEqual(widget.size(), QtCore.QSize(320, 320))
         controls.show_stats.setChecked(False)
         widget.close()
 
         restored = self.make_window()
-        self.assertEqual(restored.active_skin, "Circular")
+        self.assertEqual(restored.active_mode, "Circular")
         self.assertEqual(restored.size(), QtCore.QSize(320, 320))
         self.assertEqual(restored.controls.fps.currentText(), "60 FPS")
         self.assertFalse(restored.controls.pin.isChecked())
@@ -87,6 +88,117 @@ class SkinAndSettingsTests(WindowTestCase):
         widget.close()
         widget.close()
         self.assertEqual(len(emitted), 1)
+
+
+class PositionTests(WindowTestCase):
+    def test_changing_mode_keeps_the_position_and_each_modes_size(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Compact")
+        widget.resize(400, 200)
+        widget.controls.mode.setCurrentText("Circular")
+        widget.resize(300, 300)
+        widget.move(30, 90)
+        for mode, size in (("Compact", (400, 200)), ("Circular", (300, 300)),
+                           ("Studio", None), ("Compact", (400, 200))):
+            widget.controls.mode.setCurrentText(mode)
+            self.assertEqual(widget.pos(), QtCore.QPoint(30, 90), mode)
+            if size:
+                self.assertEqual(widget.size(), QtCore.QSize(*size), mode)
+
+    def test_a_larger_mode_shifts_only_enough_to_stay_on_screen(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Compact")
+        area = widget.screen().availableGeometry()
+        widget.move(area.right() - widget.width() + 1, 20)
+        widget.controls.mode.setCurrentText("Studio")
+        self.assertEqual(widget.frameGeometry().right(), area.right())
+        self.assertEqual(widget.y(), 20)
+
+    def test_position_is_restored_in_any_mode(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Circular")
+        widget.move(140, 110)
+        widget.close()
+        restored = self.make_window()
+        self.assertEqual(restored.active_mode, "Circular")
+        self.assertEqual(restored.pos(), QtCore.QPoint(140, 110))
+
+
+class ControlsFitTests(WindowTestCase):
+    def assert_controls_fit(self, widget):
+        self.app.processEvents()
+        panel = widget.controls
+        for control in panel.findChildren(QtWidgets.QAbstractButton):
+            self.assertGreaterEqual(control.width(), control.sizeHint().width(), control.text())
+        for control in (panel.zoom, panel.gain, panel.theme, panel.channel):
+            self.assertGreaterEqual(control.width(), control.sizeHint().width())
+
+    def test_studio_cannot_shrink_enough_to_cut_off_controls(self):
+        widget = self.make_window()
+        widget.resize(100, 100)
+        self.assert_controls_fit(widget)
+
+    def test_controls_fit_after_returning_from_a_small_mode(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Compact")
+        widget.resize(160, 100)
+        widget.controls.mode.setCurrentText("Studio")
+        widget.resize(100, 100)
+        self.assert_controls_fit(widget)
+
+    def test_hiding_the_controls_lets_studio_get_smaller(self):
+        widget = self.make_window()
+        widget.resize(100, 100)
+        self.app.processEvents()
+        with_controls = widget.size()
+        widget.controls_button.setChecked(False)
+        self.app.processEvents()
+        widget.resize(100, 100)
+        self.app.processEvents()
+        self.assertLess(widget.width(), with_controls.width())
+        self.assertLess(widget.height(), with_controls.height())
+
+    def test_small_modes_can_still_shrink(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Compact")
+        widget.resize(160, 100)
+        self.assertEqual(widget.size(), QtCore.QSize(160, 100))
+
+
+class ChannelColorTests(WindowTestCase):
+    def pen_color(self, widget, index):
+        return widget.plot_view.curves[index].opts["pen"].color().name()
+
+    def test_each_channel_uses_its_own_color_in_every_view(self):
+        widget = self.make_window()
+        widget.controls.theme.setCurrentText("Ice")
+        theme = widget.current_theme()
+        for channel, color in (("Left", theme.left), ("Right", theme.right), ("Mix", theme.mix)):
+            widget.controls.channel.setCurrentText(channel)
+            widget.tick()
+            self.assertEqual(self.pen_color(widget, 0), color, channel)
+            self.assertEqual(widget.round_view.trace_colors, (color,), channel)
+        widget.controls.channel.setCurrentText("Stereo")
+        self.assertEqual(self.pen_color(widget, 0), theme.left)
+        self.assertEqual(self.pen_color(widget, 1), theme.right)
+        self.assertEqual(widget.round_view.trace_colors, (theme.left, theme.right))
+
+    def test_custom_colors_follow_the_channel_too(self):
+        widget = self.make_window()
+        widget.custom_theme = Theme("#000000", "#ff0000", "#0000ff")
+        widget.controls.theme.setCurrentText("Custom")
+        widget.controls.channel.setCurrentText("Right")
+        self.assertEqual(self.pen_color(widget, 0), "#0000ff")
+        widget.controls.channel.setCurrentText("Mix")
+        self.assertEqual(self.pen_color(widget, 0), "#7f007f")
+
+    def test_every_channel_paints_in_the_circular_view(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Circular")
+        for channel in ("Left", "Right", "Mix", "Stereo"):
+            widget.controls.channel.setCurrentText(channel)
+            widget.tick()
+            self.assertFalse(widget.grab().isNull())
 
 
 class AxisTests(WindowTestCase):
@@ -149,15 +261,30 @@ class HiddenWindowTests(WindowTestCase):
 
 
 class ColorTests(WindowTestCase):
-    def test_context_colors_accept_cancel_and_reopen_in_all_skins(self):
+    def test_color_windows_match_the_stay_on_top_setting(self):
+        on_top = QtCore.Qt.WindowType.WindowStaysOnTopHint
+        for pinned in (True, False):
+            widget = self.make_window()
+            widget.controls.pin.setChecked(pinned)
+            widget.edit_colors()
+            dialog = widget.color_dialog
+            self.assertEqual(bool(dialog.windowFlags() & on_top), pinned)
+            self.assertTrue(dialog.isVisible())
+            dialog.choose(0)
+            self.assertEqual(bool(dialog.picker.windowFlags() & on_top), pinned)
+            self.assertTrue(dialog.picker.isVisible())
+            dialog.picker.reject()
+            dialog.reject()
+
+    def test_context_colors_accept_cancel_and_reopen_in_all_modes(self):
         class CustomMenu(QtWidgets.QMenu):
             def exec(self, position):
                 colors_menu = next(a.menu() for a in self.actions() if a.text() == "Colors")
                 return next(a for a in colors_menu.actions() if a.text() == "Custom colors…")
 
         widget = self.make_window()
-        for skin in ("Studio", "Compact", "Circular"):
-            widget.controls.skin.setCurrentText(skin)
+        for mode in ("Studio", "Compact", "Circular"):
+            widget.controls.mode.setCurrentText(mode)
             event = QtGui.QContextMenuEvent(QtGui.QContextMenuEvent.Reason.Mouse,
                                             QtCore.QPoint(20, 20), QtCore.QPoint(20, 20))
             with patch.object(QtWidgets, "QMenu", CustomMenu):

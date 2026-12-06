@@ -10,6 +10,7 @@ class RoundView(QtWidgets.QWidget):
         super().__init__()
         self.values = np.empty((0, 1))
         self.theme = PRESETS[DEFAULT_THEME]
+        self.trace_colors = (self.theme.left, self.theme.right)
         self.caption = ""
         self.stats_lines = ()
 
@@ -18,8 +19,9 @@ class RoundView(QtWidgets.QWidget):
         self.caption = caption
         self.update()
 
-    def set_theme(self, theme):
+    def set_theme(self, theme, trace_colors):
         self.theme = theme
+        self.trace_colors = trace_colors
         self.update()
 
     def set_stats(self, lines, visible):
@@ -58,7 +60,6 @@ class RoundView(QtWidgets.QWidget):
         if len(self.values) <= 1:
             return
         center_y = face.center().y()
-        trace_colors = (self.theme.left, self.theme.right)
         for channel in range(self.values.shape[1]):
             path = QtGui.QPainterPath()
             for i, value in enumerate(self.values[:, channel]):
@@ -68,7 +69,7 @@ class RoundView(QtWidgets.QWidget):
                     path.moveTo(point)
                 else:
                     path.lineTo(point)
-            color = QtGui.QColor(trace_colors[channel])
+            color = QtGui.QColor(self.trace_colors[channel])
             glow = QtGui.QColor(color)
             glow.setAlpha(45)
             painter.setPen(QtGui.QPen(glow, 7))

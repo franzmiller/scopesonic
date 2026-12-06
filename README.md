@@ -38,7 +38,7 @@ running so the trace is current as soon as it reappears.
 
 Launch again to open another widget, for example one in each corner of the screen. Each
 running copy is numbered in the order it claims a slot, has its own tray icon ("#2" and
-so on in the tooltip), and remembers its own skin, position and settings. The next time
+so on in the tooltip), and remembers its own mode, position and settings. The next time
 you launch that many copies, each picks up the settings of its slot.
 
 ## Volt 2 and ASIO
@@ -57,7 +57,7 @@ while testing. Audio routed to another device (such as HDMI) is not included.
 
 ## Controls
 
-- **Skin:** Studio has the full controls and labeled axes. Compact is a small
+- **Mode:** Studio has the full controls and labeled axes. Compact is a small
   rectangular scope. Circular is a round widget with a glowing
   rim and a clean face (no rings or crosshairs); the trace still shows time horizontally and amplitude
   vertically (it is not a polar or stereo vectorscope).
@@ -75,7 +75,7 @@ while testing. Audio routed to another device (such as HDMI) is not included.
   after two seconds. Monitoring needs `psutil`, included in requirements.txt.
 - **Compact / Circular interaction:** drag anywhere on the face to move;
   **Shift+drag** to resize (drag to the right to enlarge a circle). Right-click
-  for skins, refresh rates, colors, freeze, stay-on-top, size presets, and Close.
+  for modes, refresh rates, colors, freeze, stay-on-top, size presets, and Close.
   Choose **All settings (Studio)** to return to the full controls.
 - **Time in ms:** duration across the entire graph, 0.5–50 ms. Mouse wheel over
   the graph zooms the same setting. Defaults to 5 ms.
@@ -99,7 +99,7 @@ while testing. Audio routed to another device (such as HDMI) is not included.
   new interface and it does not appear, restart the widget; PortAudio's device
   enumeration may remain cached for the lifetime of the process.
 
-Each skin's position and size, selected skin, refresh rate, stay-on-top choice,
+The window's position, each mode's size, the selected mode, refresh rate, stay-on-top choice,
 colors, device preference, time zoom, gain and channel settings
 are saved when the widget closes, under `HKEY_CURRENT_USER\Software\scopesonic`.
 Extra copies save under `instance1`, `instance2` and so on inside that key.
@@ -186,7 +186,7 @@ python -m venv .venv
 ```
 
 The app itself only starts on Windows, but the tests run anywhere, using a fake capture
-source and no display. They can't cover real WASAPI capture, window masking or desktop
+source and no display. They can't cover real WASAPI capture, window mamodeg or desktop
 interaction. Check those on Windows: browser playback, silence, switching outputs,
 drag and resize, the circular clip, hiding to the tray, closing (the process should
 leave Task Manager) and running two copies.

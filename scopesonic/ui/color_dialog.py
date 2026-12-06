@@ -1,16 +1,25 @@
 """Dialog for editing the custom color theme."""
-from PySide6 import QtGui, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..themes import Theme
+
+
+def open_in_front(dialog, stay_on_top):
+    """Open a dialog above its owner, which may itself be an always-on-top window."""
+    dialog.setWindowFlag(QtCore.Qt.WindowType.WindowStaysOnTopHint, stay_on_top)
+    dialog.open()
+    dialog.raise_()
+    dialog.activateWindow()
 
 
 class ColorDialog(QtWidgets.QDialog):
     """Owned, nonblocking Qt dialogs avoid native picker/tool-window conflicts."""
 
-    LABELS = ("Background", "Left / primary trace", "Right trace")
+    LABELS = ("Background", "Left trace", "Right trace")
 
-    def __init__(self, theme, parent=None):
+    def __init__(self, theme, parent=None, stay_on_top=False):
         super().__init__(parent)
+        self.stay_on_top = stay_on_top
         self.setWindowTitle("Scope colors")
         self.colors = list(theme)
         self.picker = None
@@ -45,7 +54,7 @@ class ColorDialog(QtWidgets.QDialog):
         picker.colorSelected.connect(lambda color: self.set_color(index, color))
         picker.finished.connect(self.picker_finished)
         self.picker = picker
-        picker.open()
+        open_in_front(picker, self.stay_on_top)
 
     def set_color(self, index, color):
         if color.isValid():

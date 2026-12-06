@@ -1,4 +1,4 @@
-"""Rectangular scope face, with labeled axes in the Studio skin."""
+"""Rectangular scope face, with labeled axes in the Studio mode."""
 import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
@@ -38,11 +38,11 @@ class PlotView(pg.PlotWidget):
         self.setXRange(0, window_ms, padding=0)
         self.setYRange(-1 / gain, 1 / gain, padding=0)
 
-    def set_theme(self, theme):
+    def set_theme(self, theme, trace_colors):
         self.setBackground(theme.background)
         self.stats_label.setStyleSheet(f"background: {theme.background}; color: {theme.left}; "
                                        "font-size: 10px; padding: 2px;")
-        for i, color in enumerate((theme.left, theme.right)):
+        for i, color in enumerate(trace_colors):
             self.curves[i].setPen(pg.mkPen(color, width=TRACE_WIDTH))
             glow = QtGui.QColor(color)
             glow.setAlpha(GLOW_ALPHA)

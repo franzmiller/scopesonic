@@ -1,12 +1,12 @@
-"""The Studio skin's settings panel, and the saved settings behind it."""
+"""The Studio mode's settings panel, and the saved settings behind it."""
 from PySide6 import QtWidgets
 
 from ..themes import CUSTOM_THEME, DEFAULT_THEME, PRESETS
 
-SKIN_STUDIO = "Studio"
-SKIN_COMPACT = "Compact"
-SKIN_CIRCULAR = "Circular"
-SKINS = (SKIN_STUDIO, SKIN_COMPACT, SKIN_CIRCULAR)
+MODE_STUDIO = "Studio"
+MODE_COMPACT = "Compact"
+MODE_CIRCULAR = "Circular"
+MODES = (MODE_STUDIO, MODE_COMPACT, MODE_CIRCULAR)
 FRAME_RATES = (1, 5, 10, 20, 30, 60)
 CHANNELS = ("Left", "Right", "Mix", "Stereo")
 
@@ -14,7 +14,7 @@ CHANNELS = ("Left", "Right", "Mix", "Stereo")
 class ControlsPanel(QtWidgets.QWidget):
     """Holds the controls; the window connects them to behavior.
 
-    The skin is the exception to loading saved values here: it changes the window's
+    The mode is the exception to loading saved values here: it changes the window's
     geometry, so the window applies it once it's ready.
     """
 
@@ -53,14 +53,14 @@ class ControlsPanel(QtWidgets.QWidget):
                                          self.trigger, self.theme, self.colors]):
             grid.addWidget(widget, 1, column)
 
-        self.skin = QtWidgets.QComboBox()
-        self.skin.addItems(SKINS)
+        self.mode = QtWidgets.QComboBox()
+        self.mode.addItems(MODES)
         self.fps = QtWidgets.QComboBox()
         self.fps.addItems([f"{rate} FPS" for rate in FRAME_RATES])
         self.fps.setCurrentText(settings.value("fps", "1 FPS"))
         self.pin = QtWidgets.QCheckBox("Stay on top")
         self.pin.setChecked(settings.value("pin", True, type=bool))
-        grid.addWidget(self.skin, 2, 0, 1, 2)
+        grid.addWidget(self.mode, 2, 0, 1, 2)
         grid.addWidget(self.fps, 2, 2, 1, 2)
         grid.addWidget(self.pin, 2, 4, 1, 2)
 
@@ -78,7 +78,7 @@ class ControlsPanel(QtWidgets.QWidget):
             "channel": self.channel.currentText(),
             "trigger": self.trigger.isChecked(),
             "theme": self.theme.currentText(),
-            "skin": self.skin.currentText(),
+            "mode": self.mode.currentText(),
             "fps": self.fps.currentText(),
             "pin": self.pin.isChecked(),
             "show_stats": self.show_stats.isChecked(),

@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.3.0
+
+### Fixed
+- The color window and color picker now open in front of the scope.
+- Changing mode no longer moves the window. Each mode remembers its size, and all modes
+  share one position. If a larger mode wouldn't fit, the window shifts just enough to stay
+  on screen.
+- The Studio window can no longer shrink enough to cut off "Refresh outputs" and other
+  controls. Its minimum size now follows what the controls need.
+- Right now uses the right color and Mix an even blend of the left and right colors, in
+  every theme and mode. Both previously used the left color.
+
+### Changed
+- Skins are now called modes. A saved skin selection carries over.
+
 ## 3.2.0
 
 ### Changed

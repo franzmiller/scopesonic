@@ -70,7 +70,7 @@ class ProcessExitTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             saved = configparser.ConfigParser()
             saved.read(ini)
-            self.assertEqual(saved["General"]["skin"], "Studio")
+            self.assertEqual(saved["General"]["mode"], "Studio")
 
     def test_closing_a_visible_window_exits(self):
         self.check_exits_and_saves("visible")

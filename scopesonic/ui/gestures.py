@@ -1,7 +1,7 @@
 """Mouse handling for the scope faces (the plot and the circular view)."""
 from PySide6 import QtCore
 
-from .controls import SKIN_CIRCULAR, SKIN_STUDIO
+from .controls import MODE_CIRCULAR, MODE_STUDIO
 
 MIN_FACE_WIDTH = 160
 MIN_FACE_HEIGHT = 100
@@ -10,7 +10,7 @@ WHEEL_OUT = 1.25
 
 
 class FaceGestures(QtCore.QObject):
-    """Event filter: wheel zooms in any skin; frameless skins also drag and resize."""
+    """Event filter: wheel zooms in any mode; frameless modes also drag and resize."""
 
     def __init__(self, window):
         super().__init__(window)
@@ -20,7 +20,7 @@ class FaceGestures(QtCore.QObject):
 
     def eventFilter(self, obj, event):
         kind = event.type()
-        if self.window.active_skin != SKIN_STUDIO and self._handle_frameless(event, kind):
+        if self.window.active_mode != MODE_STUDIO and self._handle_frameless(event, kind):
             return True
         if kind == QtCore.QEvent.Type.Wheel:
             factor = WHEEL_IN if event.angleDelta().y() > 0 else WHEEL_OUT
@@ -52,7 +52,7 @@ class FaceGestures(QtCore.QObject):
             origin, size = self.resize_origin
             delta = position - origin
             width = max(MIN_FACE_WIDTH, size.width() + delta.x())
-            circular = self.window.active_skin == SKIN_CIRCULAR
+            circular = self.window.active_mode == MODE_CIRCULAR
             height = width if circular else max(MIN_FACE_HEIGHT, size.height() + delta.y())
             self.window.resize(width, height)
         elif self.drag_origin is not None:

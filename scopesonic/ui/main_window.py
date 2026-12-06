@@ -6,8 +6,8 @@ from .. import APP_NAME
 from ..signal_processing import snapshot
 from ..system_stats import SystemStats
 from ..themes import CUSTOM_THEME, DEFAULT_THEME, PRESETS, Theme
-from .color_dialog import ColorDialog
-from .controls import SKIN_CIRCULAR, SKIN_COMPACT, SKIN_STUDIO, SKINS, ControlsPanel
+from .color_dialog import ColorDialog, open_in_front
+from .controls import MODE_CIRCULAR, MODE_COMPACT, MODE_STUDIO, MODES, ControlsPanel
 from .gestures import MIN_FACE_HEIGHT, MIN_FACE_WIDTH, FaceGestures
 from .plot_view import PlotView
 from .round_view import RoundView
@@ -37,10 +37,10 @@ class ScopeWindow(QtWidgets.QWidget):
         self.held = np.empty((0, 2))
         self.drag_origin = None
         self.shut_down = False
-        self.active_skin = SKIN_STUDIO
+        self.active_mode = MODE_STUDIO
         self.studio_geometry = None
-        self.skin_geometries = {
-            name: settings.value(f"geometry_{name}") for name in (SKIN_COMPACT, SKIN_CIRCULAR)
+        self.mode_geometries = {
+            name: settings.value(f"geometry_{name}") for name in (MODE_COMPACT, MODE_CIRCULAR)
         }
         self.custom_theme = Theme(*(settings.value(f"color{i}", color)
                                     for i, color in enumerate(PRESETS[DEFAULT_THEME])))
@@ -50,7 +50,6 @@ class ScopeWindow(QtWidgets.QWidget):
                             QtCore.Qt.WindowType.Tool |
                             QtCore.Qt.WindowType.WindowStaysOnTopHint)
         self.resize(740, 340)
-        self.setMinimumSize(460, 240)
         self.setStyleSheet(STYLE_SHEET)
 
         self._build_layout()
@@ -62,7 +61,8 @@ class ScopeWindow(QtWidgets.QWidget):
         self.refresh_devices()
         self.change_fps()
         self.change_pin(self.controls.pin.isChecked())
-        self.controls.skin.setCurrentText(settings.value("skin", SKIN_STUDIO))
+        self.controls.mode.setCurrentText(settings.value("mode", MODE_STUDIO))
+        self._restore_mode_geometry()
         self._build_tray()
         self.update_stats_display()
 
@@ -128,10 +128,11 @@ class ScopeWindow(QtWidgets.QWidget):
         controls.colors.clicked.connect(self.edit_colors)
         controls.show_stats.toggled.connect(self.update_stats_display)
         controls.theme.currentTextChanged.connect(self.apply_theme)
+        controls.channel.currentTextChanged.connect(self.apply_theme)
         controls.device.currentIndexChanged.connect(self.select_device)
         controls.fps.currentTextChanged.connect(self.change_fps)
         controls.pin.toggled.connect(self.change_pin)
-        controls.skin.currentTextChanged.connect(self.change_skin)
+        controls.mode.currentTextChanged.connect(self.change_mode)
         for signal in (controls.zoom.valueChanged, controls.gain.valueChanged,
                        controls.channel.currentTextChanged, controls.trigger.toggled):
             signal.connect(self.render)
@@ -145,6 +146,12 @@ class ScopeWindow(QtWidgets.QWidget):
             screen = QtGui.QGuiApplication.primaryScreen().availableGeometry().topLeft()
             offset = NEW_INSTANCE_OFFSET * slot
             self.move(screen + QtCore.QPoint(offset, offset))
+
+    def _restore_mode_geometry(self):
+        """The last-used mode saved where the window was when it closed; go back there."""
+        geometry = self.mode_geometries.get(self.active_mode)
+        if geometry is not None:
+            self.restoreGeometry(geometry)
 
     def _build_tray(self):
         self.tray = QtWidgets.QSystemTrayIcon(self)
@@ -249,17 +256,19 @@ class ScopeWindow(QtWidgets.QWidget):
 
     def apply_theme(self, *_):
         theme = self.current_theme()
-        self.plot_view.set_theme(theme)
-        self.round_view.set_theme(theme)
+        trace_colors = theme.trace_colors(self.controls.channel.currentText())
+        self.plot_view.set_theme(theme, trace_colors)
+        self.round_view.set_theme(theme, trace_colors)
 
     def edit_colors(self):
         if self.color_dialog is not None:
             self.color_dialog.raise_()
             self.color_dialog.activateWindow()
             return
-        self.color_dialog = ColorDialog(self.current_theme(), self)
+        stay_on_top = self.controls.pin.isChecked()
+        self.color_dialog = ColorDialog(self.current_theme(), self, stay_on_top)
         self.color_dialog.finished.connect(self.colors_finished)
-        self.color_dialog.open()
+        open_in_front(self.color_dialog, stay_on_top)
 
     def colors_finished(self, result):
         dialog, self.color_dialog = self.color_dialog, None
@@ -280,14 +289,16 @@ class ScopeWindow(QtWidgets.QWidget):
         if visible:
             self.show()
 
-    def change_skin(self, name):
-        if self.active_skin == SKIN_STUDIO:
+    def change_mode(self, name):
+        """Each mode remembers its size, but the window stays where it is."""
+        position = self.pos()
+        if self.active_mode == MODE_STUDIO:
             self.studio_geometry = self.saveGeometry()
         else:
-            self.skin_geometries[self.active_skin] = self.saveGeometry()
-        self.active_skin = name
-        studio = name == SKIN_STUDIO
-        circular = name == SKIN_CIRCULAR
+            self.mode_geometries[self.active_mode] = self.saveGeometry()
+        self.active_mode = name
+        studio = name == MODE_STUDIO
+        circular = name == MODE_CIRCULAR
         self.clearMask()
         self.layout().setContentsMargins(*((9, 9, 9, 9) if studio else (0, 0, 0, 0)))
         self.header_widget.setVisible(studio)
@@ -297,28 +308,41 @@ class ScopeWindow(QtWidgets.QWidget):
         self.round_view.setVisible(circular)
         self.plot_view.set_axes_visible(studio)
         if studio:
-            self.setMinimumSize(460, 240)
+            # No fixed minimum: the layout then allows only sizes that fit the controls.
+            self.setMinimumSize(0, 0)
         else:
             self.setMinimumSize(MIN_FACE_WIDTH, MIN_FACE_HEIGHT)
+        # Apply that minimum now, so the geometry code below sees the final size limits.
+        self.layout().invalidate()
+        self.layout().activate()
         if studio and self.studio_geometry is not None:
             self.restoreGeometry(self.studio_geometry)
         elif circular:
             self.resize(280, 280)
         elif not studio:
             self.resize(360, 160)
-        if not studio and self.skin_geometries.get(name) is not None:
-            self.restoreGeometry(self.skin_geometries[name])
+        if not studio and self.mode_geometries.get(name) is not None:
+            self.restoreGeometry(self.mode_geometries[name])
+        self.move(self._on_screen(position))
         self.update_mask()
 
+    def _on_screen(self, position):
+        """Keep the top-left corner where asked, shifting only to fit on screen."""
+        screen = QtGui.QGuiApplication.screenAt(position) or self.screen()
+        area = screen.availableGeometry()
+        x = max(area.left(), min(position.x(), area.right() - self.width() + 1))
+        y = max(area.top(), min(position.y(), area.bottom() - self.height() + 1))
+        return QtCore.QPoint(x, y)
+
     def update_mask(self):
-        if self.active_skin == SKIN_CIRCULAR:
+        if self.active_mode == MODE_CIRCULAR:
             self.setMask(QtGui.QRegion(self.rect(), QtGui.QRegion.RegionType.Ellipse))
         else:
             self.clearMask()
 
     def open_settings(self):
         self.controls_button.setChecked(True)
-        self.controls.skin.setCurrentText(SKIN_STUDIO)
+        self.controls.mode.setCurrentText(MODE_STUDIO)
 
     # Tray ------------------------------------------------------------------------------
 
@@ -358,12 +382,12 @@ class ScopeWindow(QtWidgets.QWidget):
     def contextMenuEvent(self, event):
         controls = self.controls
         menu = QtWidgets.QMenu(self)
-        skins = menu.addMenu("Skin")
-        for name in SKINS:
-            action = skins.addAction(name)
+        modes = menu.addMenu("Mode")
+        for name in MODES:
+            action = modes.addAction(name)
             action.setCheckable(True)
-            action.setChecked(name == self.active_skin)
-            action.triggered.connect(lambda checked=False, n=name: controls.skin.setCurrentText(n))
+            action.setChecked(name == self.active_mode)
+            action.triggered.connect(lambda checked=False, n=name: controls.mode.setCurrentText(n))
         rates = menu.addMenu("Refresh rate")
         for i in range(controls.fps.count()):
             text = controls.fps.itemText(i)
@@ -382,12 +406,12 @@ class ScopeWindow(QtWidgets.QWidget):
             action.setCheckable(True)
             action.setChecked(control.isChecked())
             action.toggled.connect(control.setChecked)
-        if self.active_skin != SKIN_STUDIO:
+        if self.active_mode != MODE_STUDIO:
             sizes = menu.addMenu("Size")
             for label, width in (("Small", 180), ("Medium", 280), ("Large", 420)):
                 sizes.addAction(label).triggered.connect(
                     lambda checked=False, w=width: self.resize(
-                        w, w if self.active_skin == SKIN_CIRCULAR else w // 2))
+                        w, w if self.active_mode == MODE_CIRCULAR else w // 2))
             menu.addAction("All settings (Studio)").triggered.connect(self.open_settings)
             hint = menu.addAction("Drag to move · Shift+drag to resize")
             hint.setEnabled(False)
@@ -400,7 +424,7 @@ class ScopeWindow(QtWidgets.QWidget):
             QtCore.QTimer.singleShot(0, self.edit_colors)
 
     def mousePressEvent(self, event):
-        """Drag the Studio skin by its title strip; other skins use FaceGestures."""
+        """Drag the Studio mode by its title strip; other modes use FaceGestures."""
         if (event.button() == QtCore.Qt.MouseButton.LeftButton
                 and event.position().y() < TITLE_STRIP_HEIGHT):
             self.drag_origin = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
@@ -432,12 +456,12 @@ class ScopeWindow(QtWidgets.QWidget):
             self.closed.emit()
 
     def _save_settings(self):
-        if self.active_skin != SKIN_STUDIO:
-            self.skin_geometries[self.active_skin] = self.saveGeometry()
-        studio_geometry = (self.saveGeometry() if self.active_skin == SKIN_STUDIO
+        if self.active_mode != MODE_STUDIO:
+            self.mode_geometries[self.active_mode] = self.saveGeometry()
+        studio_geometry = (self.saveGeometry() if self.active_mode == MODE_STUDIO
                            else self.studio_geometry)
         self.settings.setValue("geometry", studio_geometry)
-        for name, geometry in self.skin_geometries.items():
+        for name, geometry in self.mode_geometries.items():
             if geometry is not None:
                 self.settings.setValue(f"geometry_{name}", geometry)
         for i, color in enumerate(self.custom_theme):

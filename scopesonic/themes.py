@@ -7,6 +7,19 @@ class Theme(NamedTuple):
     left: str
     right: str
 
+    @property
+    def mix(self):
+        """The left and right colors blended evenly."""
+        channels = (range(1, 3), range(3, 5), range(5, 7))
+        blended = ((int(self.left[c.start:c.stop], 16) + int(self.right[c.start:c.stop], 16)) // 2
+                   for c in channels)
+        return "#" + "".join(f"{value:02x}" for value in blended)
+
+    def trace_colors(self, channel):
+        """Colors for the displayed traces, in display order, for a channel selection."""
+        return {"Left": (self.left,), "Right": (self.right,),
+                "Mix": (self.mix,)}.get(channel, (self.left, self.right))
+
 
 PRESETS = {
     "Volt neon": Theme("#071018", "#54ffd2", "#eb72ff"),
