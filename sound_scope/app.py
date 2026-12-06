@@ -4,23 +4,11 @@ import sys
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from . import APP_NAME, SETTINGS_APP, SETTINGS_ORG
+from . import APP_NAME
 from .capture import Capture
 from .instances import claim_slot
+from .settings import migrate_legacy_settings, open_settings
 from .ui.main_window import ScopeWindow
-
-
-def open_settings(slot):
-    """Open the settings for an instance slot.
-
-    The first instance uses the top level, so settings saved by older versions still
-    load. Additional instances keep their own group, so several widgets can each
-    remember their own skin and position.
-    """
-    settings = QtCore.QSettings(SETTINGS_ORG, SETTINGS_APP)
-    if slot:
-        settings.beginGroup(f"instance{slot}")
-    return settings
 
 
 def main():
@@ -34,6 +22,7 @@ def main():
     slot, lock = claim_slot()
     try:
         try:
+            migrate_legacy_settings()
             window = ScopeWindow(Capture(), open_settings(slot), slot)
         except Exception as exc:
             QtWidgets.QMessageBox.critical(None, f"{APP_NAME} startup error", str(exc))

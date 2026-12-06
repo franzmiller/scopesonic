@@ -7,12 +7,12 @@ if not exist ".venv\Scripts\python.exe" (
 )
 ".venv\Scripts\python.exe" -m pip install -r requirements.txt
 if errorlevel 1 goto :failed
-".venv\Scripts\python.exe" -m volt_scope
+".venv\Scripts\python.exe" -m sound_scope
 if errorlevel 1 goto :failed
 popd
 exit /b 0
 :failed
-echo Volt Scope could not start. See the error above.
+echo sound-scope could not start. See the error above.
 pause
 popd
 exit /b 1

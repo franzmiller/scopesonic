@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.1.0
+
+### Changed
+- Renamed from Volt Scope to `sound-scope`. The Python package is now `sound_scope`, so
+  start it with `python -m sound_scope`, and the silent launcher is now
+  `Launch sound-scope.vbs`.
+- Saved settings now live under the `sound-scope` name. Existing settings move across
+  automatically on first launch.
+
 ## 3.0.1
 
 ### Fixed

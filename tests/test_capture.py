@@ -5,7 +5,7 @@ from collections import deque
 
 import numpy as np
 
-from volt_scope.capture import Capture
+from sound_scope.capture import Capture
 
 
 class RollingBufferTests(unittest.TestCase):

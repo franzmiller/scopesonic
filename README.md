@@ -1,4 +1,4 @@
-# Volt Scope — Windows desktop audio widget
+# sound-scope — Windows desktop audio widget
 
 A resizable oscilloscope with optional always-on-top mode: fresh audio snapshots
 at 1, 5, 10, 20, 30, or 60 FPS, held until the next update. Captures the combined Windows audio on **one
@@ -17,7 +17,7 @@ selected playback output**. Audio is kept in memory, never recorded to disk.
    Start with a browser or music player to verify capture.
 
 The launcher checks dependencies on subsequent runs. To launch without that
-step or a console window, double-click **Launch Volt Scope.vbs** after the first
+step or a console window, double-click **Launch sound-scope.vbs** after the first
 setup. It starts the virtual environment's `pythonw.exe` independently and exits.
 You can make a desktop shortcut to this launcher. Keep `start.bat` for setup and
 troubleshooting, since it shows diagnostic output.
@@ -27,8 +27,8 @@ or Alt+Tab entry. A **system-tray icon** (possibly in the tray's hidden-icons
 arrow) provides Show scope, Hide scope, and Quit. Double-click the tray icon to
 bring the scope forward. The title-strip minimize button hides to the tray;
 the close button exits. If Windows disables VBScript, make a shortcut targeting
-`"C:\path\to\volt-scope\.venv\Scripts\pythonw.exe" -m volt_scope`, with **Start in** set
-to `C:\path\to\volt-scope`, instead. Substitute your actual folder paths.
+`"C:\path\to\sound-scope\.venv\Scripts\pythonw.exe" -m sound_scope`, with **Start in** set
+to `C:\path\to\sound-scope`, instead. Substitute your actual folder paths.
 
 Closing the widget, or choosing Quit from the tray, ends the program. Hiding it to the
 tray stops rendering and stats updates until you show it again, but audio capture keeps
@@ -101,7 +101,7 @@ while testing. Audio routed to another device (such as HDMI) is not included.
 
 Each skin's position and size, selected skin, refresh rate, stay-on-top choice,
 colors, device preference, time zoom, gain and channel settings
-are saved when the widget closes, under `HKEY_CURRENT_USER\Software\VoltScope`.
+are saved when the widget closes, under `HKEY_CURRENT_USER\Software\sound-scope`.
 Extra copies save under `instance1`, `instance2` and so on inside that key.
 
 ## Seeing a couple of cycles
@@ -128,27 +128,34 @@ On **Windows**, in this folder after setup:
 
 ```bat
 .venv\Scripts\python.exe -m pip install pyinstaller
-.venv\Scripts\python.exe -m PyInstaller --noconfirm --onefile --windowed --name VoltScope --paths . --collect-all pyaudiowpatch volt_scope\__main__.py
+.venv\Scripts\python.exe -m PyInstaller --noconfirm --onefile --windowed --name sound-scope --paths . --collect-all pyaudiowpatch sound_scope\__main__.py
 ```
 
-The result is `dist\VoltScope.exe`. Building the Windows executable from Kali
+The result is `dist\sound-scope.exe`. Building the Windows executable from Kali
 is not supported by this workflow.
 
 ## Updating an existing Windows copy
 
 Close the widget and confirm no old copy is still running. Versions before 3.0.1 left a
 hidden `pythonw.exe` behind after closing, so end any of those that are running from
-this folder in Task Manager. Then replace the folder's contents with the new version,
-keeping `.venv`, and delete the old `scope.py`, `signal_processing.py` and
-`system_stats.py` if they're still there. Your saved settings carry over. Run `start.bat`
-once, then use `Launch Volt Scope.vbs` as usual.
+this folder in Task Manager.
+
+Then replace the folder's contents with the new version. If you renamed the folder,
+delete `.venv` so `start.bat` can rebuild it. Delete anything left from older versions:
+`volt_scope\`, `scope.py`, `signal_processing.py`, `system_stats.py` and
+`Launch Volt Scope.vbs`. Run `start.bat` once, then use `Launch sound-scope.vbs` as
+usual, and point any desktop shortcut at it.
+
+Settings saved under the old Volt Scope name move across automatically the first time
+the new version starts.
 
 ## Development
 
 ```text
-volt_scope/
+sound_scope/
   __init__.py           version and product name
   app.py                startup and shutdown
+  settings.py           where settings are saved, and the move from the old name
   capture.py            WASAPI loopback capture and rolling buffer
   instances.py          slots that let several copies run together
   signal_processing.py  picks the window to display, and the trigger
@@ -186,9 +193,6 @@ leave Task Manager) and running two copies.
 
 **Common changes:**
 - **Add a color theme:** add a line to `PRESETS` in `themes.py`.
-- **Add a release:** update `__version__` in `volt_scope/__init__.py` and `CHANGELOG.md`.
-- **Rename the product:** change `APP_NAME` and `APP_ID` in `volt_scope/__init__.py`,
-  rename the `volt_scope` folder (package code uses relative imports, so only
-  `__main__.py`, the tests and the launchers name it), and update `pyproject.toml`, the
-  launchers and this README. Leave `SETTINGS_ORG` and `SETTINGS_APP` alone unless you
-  also migrate users' saved settings.
+- **Add a release:** update `__version__` in `sound_scope/__init__.py` and `CHANGELOG.md`.
+- **Name style:** the product is always `sound-scope`, lowercase with the dash. Only
+  the Python package is `sound_scope`, because import names can't contain a dash.

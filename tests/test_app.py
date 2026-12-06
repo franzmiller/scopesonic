@@ -8,8 +8,8 @@ import textwrap
 import unittest
 from pathlib import Path
 
-from volt_scope.app import open_settings
-from volt_scope.instances import claim_slot
+from sound_scope.instances import claim_slot
+from sound_scope.settings import open_settings
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -20,8 +20,8 @@ RUN_MAIN = textwrap.dedent("""
     from unittest.mock import patch
     from PySide6 import QtCore
     from tests.fakes import FakeCapture
-    from volt_scope import app
-    from volt_scope.ui.main_window import ScopeWindow
+    from sound_scope import app
+    from sound_scope.ui.main_window import ScopeWindow
 
     ini, hide_first = sys.argv[1], sys.argv[2] == "hide"
 
@@ -40,13 +40,14 @@ RUN_MAIN = textwrap.dedent("""
             patch.object(app, "Capture", FakeCapture), \\
             patch.object(app, "ScopeWindow", SelfClosingWindow), \\
             patch.object(app, "open_settings", settings), \\
+            patch.object(app, "migrate_legacy_settings", lambda: False), \\
             patch.object(app, "claim_slot", lambda: (0, None)):
         sys.exit(app.main())
 """)
 
 HOLD_LOCK_AND_DIE = textwrap.dedent("""
     import os, sys
-    from volt_scope.instances import claim_slot
+    from sound_scope.instances import claim_slot
     slot, lock = claim_slot(sys.argv[1])
     assert slot == 0
     os._exit(0)  # Exit without releasing the lock, like a crash.

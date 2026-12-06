@@ -74,7 +74,7 @@ class ScopeWindow(QtWidgets.QWidget):
         self.header_widget = QtWidgets.QWidget()
         header = QtWidgets.QHBoxLayout(self.header_widget)
         header.setContentsMargins(0, 0, 0, 0)
-        title = QtWidgets.QLabel(self.title.upper())
+        title = QtWidgets.QLabel(self.title)
         title.setAttribute(QtCore.Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         header.addWidget(title)
         header.addStretch()

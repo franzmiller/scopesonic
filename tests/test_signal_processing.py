@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from volt_scope.signal_processing import snapshot
+from sound_scope.signal_processing import snapshot
 
 
 class SnapshotTests(unittest.TestCase):
