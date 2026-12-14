@@ -46,3 +46,4 @@ Seen on Windows: `1 - Setup (run first).bat` looks stuck and is easy to close to
 | 11 | Change | Rename Compact to Boxed, make its S/M/L sizes 50% larger, and allow stretching as in Studio | Idea |
 | 12 | Feature | XYZ oscilloscope mode | Idea |
 | 14 | Feature | Optional system stats line naming the app or window using the most CPU or memory right now | Idea |
+| 15 | Feature | macOS and Linux versions: needs a capture backend per platform (today only Windows WASAPI loopback), plus launchers and testing | Idea |
