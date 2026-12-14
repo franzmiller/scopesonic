@@ -49,3 +49,5 @@ its window open. What's left:
 | 14 | Feature | Optional system stats line naming the app or window using the most CPU or memory right now | Idea |
 | 15 | Feature | macOS and Linux versions: needs a capture backend per platform (today only Windows WASAPI loopback), plus launchers and testing | Idea |
 | 16 | Change | Tooltips on hover for every control and right-click menu item, explaining what it does (today only zoom, gain and a few others have one) | Idea |
+| 17 | Testing | Test beyond the one Windows 10 PC: Windows 11, ARM-based PCs, display scaling above 100%, multiple monitors | Idea |
+| 18 | Change | Replace the VBScript launcher, which Microsoft is phasing out, with one that doesn't depend on VBScript | Idea |

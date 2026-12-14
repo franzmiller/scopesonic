@@ -34,6 +34,11 @@ Spectrum and spectrogram views are planned. Ideas and bug reports are welcome: l
 scopesonic is portable: there's no installer, and everything it needs stays in its own
 folder. To remove it, quit it and delete the folder.
 
+It needs 64-bit Windows 10 or 11. So far it has only been tested on Windows 10; reports
+from Windows 11, ARM-based PCs (with 64-bit x64 Python), high-DPI displays and multiple
+monitors are very welcome. Windows 8.1 and older, and 32-bit Windows, aren't supported
+by its Python and Qt versions.
+
 1. Download or clone this repository to a normal local folder. A name like
    `scopesonic-portable` makes it clear that the folder is the app.
 2. Install **64-bit Python 3.14** (the regular build, not free-threaded) from
@@ -56,7 +61,8 @@ scopesonic uses a tool-window style, so it has no normal Windows taskbar button
 or Alt+Tab entry. A **system-tray icon** (possibly in the tray's hidden-icons
 arrow) provides Show scope, Hide scope, and Quit. Double-click the tray icon to
 bring the scope forward. The title-strip minimize button hides to the tray;
-the close button exits. If Windows disables VBScript, make a shortcut targeting
+the close button exits. Microsoft is phasing out VBScript, so if the launcher stops
+working or VBScript is turned off, make a shortcut targeting
 `"C:\path\to\scopesonic-portable\.venv\Scripts\pythonw.exe" -m scopesonic`, with **Start in** set
 to `C:\path\to\scopesonic-portable`, instead. Substitute your actual folder paths.
 
