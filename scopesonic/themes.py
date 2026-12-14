@@ -17,8 +17,8 @@ class Theme(NamedTuple):
 
     def trace_colors(self, channel):
         """Colors for the displayed traces, in display order, for a channel selection."""
-        return {"Left": (self.left,), "Right": (self.right,),
-                "Mix": (self.mix,)}.get(channel, (self.left, self.right))
+        return {"Left": (self.left,), "Right": (self.right,), "Mix": (self.mix,),
+                "XY": (self.left,)}.get(channel, (self.left, self.right))
 
 
 PRESETS = {

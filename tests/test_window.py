@@ -1,4 +1,5 @@
 """Offscreen GUI checks with synthetic audio; no Windows driver required."""
+import math
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -361,6 +362,7 @@ class AxisTests(WindowTestCase):
 
     def test_gain_zooms_the_axis_and_leaves_values_true(self):
         widget = self.make_window()
+        widget.controls.auto_gain.setChecked(False)
         widget.controls.gain.setValue(4)
         widget.tick()
         _, plotted = widget.plot_view.curves[0].getData()
@@ -370,9 +372,205 @@ class AxisTests(WindowTestCase):
 
     def test_gain_still_magnifies_the_circular_face(self):
         widget = self.make_window()
+        widget.controls.auto_gain.setChecked(False)
         widget.controls.gain.setValue(4)
         widget.tick()
         self.assertAlmostEqual(float(np.max(np.abs(widget.round_view.values))), 4.0, places=1)
+
+
+class MonoCapture(FakeCapture):
+    channels = 1
+
+    def read(self):
+        return super().read()[:, :1]
+
+
+class QuietCapture(FakeCapture):
+    def read(self):
+        return super().read() * 0.2
+
+
+class AutoGainTests(WindowTestCase):
+    def quiet_window(self):
+        widget = ScopeWindow(QuietCapture(), self.settings, 0)
+        self.addCleanup(widget.close)
+        widget.show()
+        return widget
+
+    def test_on_by_default_and_fills_the_view(self):
+        widget = self.quiet_window()
+        self.assertTrue(widget.controls.auto_gain.isChecked())
+        self.assertFalse(widget.controls.gain.isEnabled())
+        widget.tick()
+        self.assertAlmostEqual(widget.controls.gain.value(), 4.0, places=1)
+        y_range = widget.plot_view.getViewBox().viewRange()[1]
+        np.testing.assert_allclose(y_range, [-0.25, 0.25], atol=0.01)
+
+    def test_turning_it_off_restores_the_manual_gain(self):
+        widget = self.quiet_window()
+        widget.controls.auto_gain.setChecked(False)
+        widget.controls.gain.setValue(1.5)
+        widget.controls.auto_gain.setChecked(True)
+        widget.tick()
+        self.assertNotAlmostEqual(widget.controls.gain.value(), 1.5)
+        widget.controls.auto_gain.setChecked(False)
+        self.assertTrue(widget.controls.gain.isEnabled())
+        self.assertEqual(widget.controls.gain.value(), 1.5)
+
+    def test_saves_the_manual_gain_not_the_automatic_one(self):
+        widget = self.quiet_window()
+        widget.controls.auto_gain.setChecked(False)
+        widget.controls.gain.setValue(1.5)
+        widget.controls.auto_gain.setChecked(True)
+        widget.tick()
+        widget.close()
+        restored = self.make_window()
+        self.assertTrue(restored.controls.auto_gain.isChecked())
+        restored.controls.auto_gain.setChecked(False)
+        self.assertEqual(restored.controls.gain.value(), 1.5)
+
+    def test_frozen_trace_keeps_its_gain(self):
+        widget = self.quiet_window()
+        widget.tick()
+        gain = widget.controls.gain.value()
+        widget.freeze.setChecked(True)
+        widget.capture = FakeCapture()
+        widget.capture.stream = True
+        widget.tick()
+        self.assertEqual(widget.controls.gain.value(), gain)
+
+    def test_right_click_menu_toggles_it(self):
+        class AutoMenu(QtWidgets.QMenu):
+            def exec(self, position):
+                next(a for a in self.actions() if a.text() == "Auto gain").trigger()
+
+        widget = self.quiet_window()
+        widget.controls.mode.setCurrentText("Circular")
+        event = QtGui.QContextMenuEvent(QtGui.QContextMenuEvent.Reason.Mouse,
+                                        QtCore.QPoint(20, 20), QtCore.QPoint(20, 20))
+        with patch.object(QtWidgets, "QMenu", AutoMenu):
+            widget.contextMenuEvent(event)
+        self.assertFalse(widget.controls.auto_gain.isChecked())
+
+
+class XYTests(WindowTestCase):
+    def xy_window(self, capture=None):
+        widget = ScopeWindow(capture or FakeCapture(), self.settings, 0)
+        self.addCleanup(widget.close)
+        widget.show()
+        widget.controls.channel.setCurrentText("XY")
+        widget.tick()
+        return widget
+
+    def test_plots_right_against_left_in_studio_and_compact(self):
+        widget = self.xy_window()
+        held = widget.held
+        for mode in ("Studio", "Compact"):
+            widget.controls.mode.setCurrentText(mode)
+            widget.tick()
+            x, y = widget.plot_view.curves[0].getData()
+            count = round(widget.capture.rate * widget.controls.zoom.value() / 1000)
+            np.testing.assert_array_equal(x, held[-count:, 0], mode)
+            np.testing.assert_array_equal(y, held[-count:, 1], mode)
+            self.assertIsNone(widget.plot_view.curves[1].getData()[0], mode)
+
+    def test_draws_the_shape_in_the_circle_with_gain(self):
+        widget = self.xy_window()
+        widget.controls.mode.setCurrentText("Circular")
+        widget.controls.auto_gain.setChecked(False)
+        widget.controls.gain.setValue(2)
+        left, right = widget.round_view.xy
+        count = round(widget.capture.rate * widget.controls.zoom.value() / 1000)
+        np.testing.assert_allclose(left, widget.held[-count:, 0] * 2)
+        np.testing.assert_allclose(right, widget.held[-count:, 1] * 2)
+        self.assertFalse(widget.round_view.grab().isNull())
+
+    def test_square_scales_and_axis_labels_switch_and_back(self):
+        widget = self.xy_window()
+        view = widget.plot_view
+        widget.controls.auto_gain.setChecked(False)
+        widget.controls.gain.setValue(4)
+        self.assertTrue(view.getViewBox().state["aspectLocked"])
+        self.assertIn("Left", view.getAxis("bottom").labelString())
+        self.assertIn("Right", view.getAxis("left").labelString())
+        x_range, y_range = view.getViewBox().targetRange()
+        np.testing.assert_allclose(y_range, [-0.25, 0.25])
+        self.assertLessEqual(x_range[0], -0.25)
+        self.assertGreaterEqual(x_range[1], 0.25)
+        widget.controls.channel.setCurrentText("Stereo")
+        self.assertFalse(view.getViewBox().state["aspectLocked"])
+        self.assertIn("Time (ms)", view.getAxis("bottom").labelString())
+        self.assertIn("Amplitude", view.getAxis("left").labelString())
+        self.assertIsNone(widget.round_view.xy)
+
+    def test_trigger_is_disabled_only_for_xy(self):
+        widget = self.xy_window()
+        self.assertFalse(widget.controls.trigger.isEnabled())
+        widget.controls.channel.setCurrentText("Left")
+        self.assertTrue(widget.controls.trigger.isEnabled())
+
+    def test_uses_the_left_color(self):
+        widget = self.xy_window()
+        theme = widget.current_theme()
+        self.assertEqual(widget.plot_view.curves[0].opts["pen"].color().name(), theme.left)
+        self.assertEqual(widget.round_view.trace_colors, (theme.left,))
+
+    def test_status_explains_the_wheel_and_mono(self):
+        widget = self.xy_window()
+        self.assertIn("wheel = trace length", widget.status.text())
+        mono = self.xy_window(MonoCapture())
+        self.assertIn("mono output", mono.status.text())
+        x, y = mono.plot_view.curves[0].getData()
+        np.testing.assert_array_equal(x, y)
+
+    def test_right_click_menu_switches_channel_in_every_mode(self):
+        class ChannelMenu(QtWidgets.QMenu):
+            choice = "XY"
+
+            def exec(self, position):
+                channels = next(a.menu() for a in self.actions() if a.text() == "Channel")
+                ChannelMenu.offered = [a.text() for a in channels.actions()]
+                ChannelMenu.checked = [a.text() for a in channels.actions() if a.isChecked()]
+                return next(a for a in channels.actions()
+                            if a.text() == ChannelMenu.choice).trigger()
+
+        widget = self.make_window()
+        for mode, choice in (("Compact", "XY"), ("Circular", "Left"), ("Studio", "XY")):
+            widget.controls.mode.setCurrentText(mode)
+            before = widget.controls.channel.currentText()
+            ChannelMenu.choice = choice
+            event = QtGui.QContextMenuEvent(QtGui.QContextMenuEvent.Reason.Mouse,
+                                            QtCore.QPoint(20, 20), QtCore.QPoint(20, 20))
+            with patch.object(QtWidgets, "QMenu", ChannelMenu):
+                widget.contextMenuEvent(event)
+            self.assertEqual(ChannelMenu.offered, ["Left", "Right", "Mix", "Stereo", "XY"])
+            self.assertEqual(ChannelMenu.checked, [before], mode)
+            self.assertEqual(widget.controls.channel.currentText(), choice, mode)
+        self.assertIsNotNone(widget.round_view.xy)
+
+    def test_circular_stats_sit_near_the_top_rim_inside_the_circle(self):
+        from scopesonic.ui.round_view import RoundView
+        lines = "CPU 100% · RAM 100%\n↓ 999K/s  ↑ 999K/s"
+        for size in (180, 280, 420):
+            face = QtCore.QRectF(0, 0, size, size)
+            radius = size / 2
+            rect = RoundView.stats_rect(face, radius)
+            self.assertLess(rect.bottom(), face.center().y() - radius * 0.5, size)
+            # Where the text itself lands, at the font size the view paints with.
+            font = QtGui.QFont()
+            font.setPixelSize(max(8, min(11, int(size / 23))))
+            text = QtGui.QFontMetricsF(font).boundingRect(
+                rect, QtCore.Qt.AlignmentFlag.AlignCenter, lines)
+            for corner in (text.topLeft(), text.topRight()):
+                distance = math.hypot(corner.x() - face.center().x(),
+                                      corner.y() - face.center().y())
+                self.assertLess(distance, radius, size)
+
+    def test_xy_is_remembered(self):
+        self.xy_window().close()
+        restored = self.make_window()
+        self.assertEqual(restored.controls.channel.currentText(), "XY")
+        self.assertFalse(restored.controls.trigger.isEnabled())
 
 
 class HiddenWindowTests(WindowTestCase):

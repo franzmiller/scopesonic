@@ -1,15 +1,17 @@
 """The widget's window: connects capture, controls and the scope faces."""
 import math
+import time
 
 import numpy as np
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from .. import APP_NAME
-from ..signal_processing import snapshot
+from ..signal_processing import AutoGain, channel_peak, snapshot, xy_snapshot
 from ..system_stats import SystemStats
 from ..themes import CUSTOM_THEME, DEFAULT_THEME, PRESETS, Theme
 from .color_dialog import ColorDialog, open_in_front
-from .controls import MODE_CIRCULAR, MODE_COMPACT, MODE_STUDIO, MODES, ControlsPanel
+from .controls import (CHANNEL_XY, MODE_CIRCULAR, MODE_COMPACT, MODE_STUDIO, MODES,
+                       ControlsPanel)
 from .gestures import MIN_FACE_HEIGHT, MIN_FACE_WIDTH, FaceGestures
 from .plot_view import PlotView
 from .round_view import RoundView
@@ -40,6 +42,7 @@ STYLE_SHEET = """
     QComboBox, QPushButton, QDoubleSpinBox { background: #202d3d;
         border: 1px solid #35465c; border-radius: 4px; padding: 4px; }
     QPushButton:checked { background: #395375; }
+    QWidget:disabled { color: #5d6b7c; }
 """
 
 
@@ -55,6 +58,8 @@ class ScopeWindow(QtWidgets.QWidget):
         self.stats_lines = ("CPU — · RAM —", "↓ —  ↑ —")
         self.stats_sampler = SystemStats()
         self.held = np.empty((0, 2))
+        self.auto = AutoGain()
+        self.auto_updated_at = None
         self.drag_origin = None
         self.shut_down = False
         self.active_mode = MODE_STUDIO
@@ -169,6 +174,7 @@ class ScopeWindow(QtWidgets.QWidget):
         controls.fps.currentTextChanged.connect(self.change_fps)
         controls.pin.toggled.connect(self.change_pin)
         controls.mode.currentTextChanged.connect(self.change_mode)
+        controls.auto_gain.toggled.connect(self.toggle_auto_gain)
         for signal in (controls.zoom.valueChanged, controls.gain.valueChanged,
                        controls.channel.currentTextChanged, controls.trigger.toggled):
             signal.connect(self.render)
@@ -216,24 +222,44 @@ class ScopeWindow(QtWidgets.QWidget):
             return
         audio = self.capture.read()
         self.held = audio
+        if self.controls.auto_gain.isChecked():
+            self.update_auto_gain()
         self.render()
         if not len(audio):
             self.status.setText("No audio frames · play Windows audio, or reselect the output")
         else:
             peak = float(np.max(np.abs(audio)))
             db = 20 * np.log10(max(peak, 1e-8))
+            if self.controls.channel.currentText() != CHANNEL_XY:
+                hint = "wheel = time zoom"
+            elif audio.ndim == 2 and audio.shape[1] < 2:
+                hint = "mono output: XY draws a diagonal line"
+            else:
+                hint = "wheel = trace length"
             self.status.setText(f"{self.capture.rate:,} Hz · peak {db:.1f} dBFS · "
-                                f"{self.controls.fps.currentText()} · wheel = time zoom")
+                                f"{self.controls.fps.currentText()} · {hint}")
+
+    def update_auto_gain(self):
+        now = time.monotonic()
+        elapsed = 0 if self.auto_updated_at is None else now - self.auto_updated_at
+        self.auto_updated_at = now
+        peak = channel_peak(self.held, self.controls.channel.currentText())
+        self.controls.show_auto_gain(self.auto.update(peak, elapsed))
 
     def render(self, *_):
         controls = self.controls
         window_ms = controls.zoom.value()
         gain = controls.gain.value()
+        caption = f"{window_ms:g} ms · {controls.fps.currentText()}"
+        if controls.channel.currentText() == CHANNEL_XY:
+            left, right = xy_snapshot(self.held, self.capture.rate, window_ms)
+            self.plot_view.set_xy(left, right, gain)
+            self.round_view.set_xy(left * gain, right * gain, caption)
+            return
         x, values = snapshot(self.held, self.capture.rate, window_ms,
                              controls.channel.currentText(), controls.trigger.isChecked())
         self.plot_view.set_trace(x, values, window_ms, gain)
-        self.round_view.set_trace(values * gain,
-                                  f"{window_ms:g} ms · {controls.fps.currentText()}")
+        self.round_view.set_trace(values * gain, caption)
 
     def tick_stats(self):
         self.stats_lines = self.stats_sampler.sample()
@@ -313,6 +339,14 @@ class ScopeWindow(QtWidgets.QWidget):
             self.controls.theme.setCurrentText(CUSTOM_THEME)
             self.apply_theme()
         dialog.deleteLater()
+
+    def toggle_auto_gain(self, auto):
+        if auto:
+            # Start from the current audio, not from wherever Auto left off last time.
+            self.auto = AutoGain(self.controls.gain.value())
+            self.auto_updated_at = None
+            self.update_auto_gain()
+        self.render()
 
     def change_fps(self, *_):
         self.timer.setInterval(self.controls.frame_interval_ms())
@@ -444,6 +478,14 @@ class ScopeWindow(QtWidgets.QWidget):
             action.setCheckable(True)
             action.setChecked(name == self.active_mode)
             action.triggered.connect(lambda checked=False, n=name: controls.mode.setCurrentText(n))
+        channels = menu.addMenu("Channel")
+        for i in range(controls.channel.count()):
+            text = controls.channel.itemText(i)
+            action = channels.addAction(text)
+            action.setCheckable(True)
+            action.setChecked(text == controls.channel.currentText())
+            action.triggered.connect(
+                lambda checked=False, t=text: controls.channel.setCurrentText(t))
         rates = menu.addMenu("Refresh rate")
         for i in range(controls.fps.count()):
             text = controls.fps.itemText(i)
@@ -456,7 +498,8 @@ class ScopeWindow(QtWidgets.QWidget):
             themes.addAction(name).triggered.connect(
                 lambda checked=False, n=name: controls.theme.setCurrentText(n))
         custom_action = themes.addAction("Custom colors…")
-        for label, control in (("Stay on top", controls.pin), ("Freeze", self.freeze),
+        for label, control in (("Auto gain", controls.auto_gain),
+                               ("Stay on top", controls.pin), ("Freeze", self.freeze),
                                ("System stats", controls.show_stats)):
             action = menu.addAction(label)
             action.setCheckable(True)

@@ -8,7 +8,10 @@ MODE_COMPACT = "Compact"
 MODE_CIRCULAR = "Circular"
 MODES = (MODE_STUDIO, MODE_COMPACT, MODE_CIRCULAR)
 FRAME_RATES = (1, 5, 10, 20, 30, 60)
-CHANNELS = ("Left", "Right", "Mix", "Stereo")
+# XY plots the left channel across and the right channel up, as oscilloscope music
+# and stereo vectorscopes do.
+CHANNEL_XY = "XY"
+CHANNELS = ("Left", "Right", "Mix", "Stereo", CHANNEL_XY)
 
 
 class ControlsPanel(QtWidgets.QWidget):
@@ -40,16 +43,33 @@ class ControlsPanel(QtWidgets.QWidget):
         self.gain.setValue(float(settings.value("gain", 1)))
         self.gain.setToolTip("Vertical zoom only; does not change playback volume. "
                              "The amplitude axis always shows the true signal level.")
+        # Auto gain shows its value in the gain box, so keep the hand-set gain separately
+        # and restore it when Auto is turned off.
+        self.manual_gain = self.gain.value()
+        self.gain.valueChanged.connect(self._remember_manual_gain)
+        self.auto_gain = QtWidgets.QCheckBox("Auto")
+        self.auto_gain.setToolTip("Scale the trace so the recent audio fills most of the view")
+        self.auto_gain.setChecked(settings.value("auto_gain", True, type=bool))
+        self.auto_gain.toggled.connect(self._update_auto_gain)
+        self._update_auto_gain(self.auto_gain.isChecked())
+        gain_box = QtWidgets.QWidget()
+        gain_row = QtWidgets.QHBoxLayout(gain_box)
+        gain_row.setContentsMargins(0, 0, 0, 0)
+        gain_row.addWidget(self.gain, 1)
+        gain_row.addWidget(self.auto_gain)
         self.channel = QtWidgets.QComboBox()
         self.channel.addItems(CHANNELS)
         self.channel.setCurrentText(settings.value("channel", "Stereo"))
         self.trigger = QtWidgets.QCheckBox("Trigger")
         self.trigger.setChecked(settings.value("trigger", True, type=bool))
+        # The XY shape doesn't depend on where the window starts, so trigger doesn't apply.
+        self.channel.currentTextChanged.connect(self._update_trigger)
+        self._update_trigger(self.channel.currentText())
         self.theme = QtWidgets.QComboBox()
         self.theme.addItems([*PRESETS, CUSTOM_THEME])
         self.theme.setCurrentText(settings.value("theme", DEFAULT_THEME))
         self.colors = QtWidgets.QPushButton("Colors…")
-        for column, widget in enumerate([self.zoom, self.gain, self.channel,
+        for column, widget in enumerate([self.zoom, gain_box, self.channel,
                                          self.trigger, self.theme, self.colors]):
             grid.addWidget(widget, 1, column)
 
@@ -68,13 +88,35 @@ class ControlsPanel(QtWidgets.QWidget):
         self.show_stats.setChecked(settings.value("show_stats", True, type=bool))
         grid.addWidget(self.show_stats, 3, 0, 1, 6)
 
+    def _update_trigger(self, channel):
+        self.trigger.setEnabled(channel != CHANNEL_XY)
+
+    def _remember_manual_gain(self, value):
+        if not self.auto_gain.isChecked():
+            self.manual_gain = value
+
+    def _update_auto_gain(self, auto):
+        self.gain.setEnabled(not auto)
+        if not auto:
+            self.gain.setValue(self.manual_gain)
+
+    def show_auto_gain(self, value):
+        """Display Auto's gain in the gain box without counting it as a manual change.
+
+        Signals stay blocked: the window renders right after setting it.
+        """
+        self.gain.blockSignals(True)
+        self.gain.setValue(value)
+        self.gain.blockSignals(False)
+
     def frame_interval_ms(self):
         return round(1000 / int(self.fps.currentText().split()[0]))
 
     def save(self, settings):
         for key, value in {
             "zoom": self.zoom.value(),
-            "gain": self.gain.value(),
+            "gain": self.manual_gain,
+            "auto_gain": self.auto_gain.isChecked(),
             "channel": self.channel.currentText(),
             "trigger": self.trigger.isChecked(),
             "theme": self.theme.currentText(),

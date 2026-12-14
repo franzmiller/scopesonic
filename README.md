@@ -15,7 +15,8 @@ scopesonic draws the audio your Windows PC is playing as a live oscilloscope. It
 ## Why you might like it
 
 - **Make it yours:** choose from five color themes or build your own, then set the size and stay-on-top behavior.
-- **Zoom into the waveform:** go from 50 ms down to 0.5 ms, with refresh rates up to 60 FPS.
+- **Zoom into the waveform:** go from 50 ms down to 0.5 ms, with refresh rates up to 60 FPS. Auto gain keeps quiet and loud songs filling the view.
+- **Watch in XY:** plot the left channel against the right to see stereo width, or the pictures drawn by oscilloscope music.
 - **Run several at once:** each copy remembers its own position and settings.
 - **Keep an eye on your system:** add small CPU, RAM, and network readouts if you want them.
 - **Stay private:** audio is held in memory only and never recorded to disk.
@@ -104,7 +105,8 @@ routed to another device (such as HDMI) is not included.
   after two seconds. Monitoring needs `psutil`, included in requirements.txt.
 - **Compact / Circular interaction:** drag anywhere on the face to move;
   **Shift+drag** to resize (drag to the right to enlarge a circle). Right-click
-  for modes, refresh rates, colors, freeze, stay-on-top, size presets, and Close.
+  for modes, channels, refresh rates, colors, auto gain, freeze, stay-on-top, size
+  presets, and Close.
   Choose **All settings (Studio)** to return to the full controls.
   Compact and Circular share one size: a circle's diameter becomes Compact's width,
   with a height of half that. Studio keeps its own size.
@@ -113,11 +115,21 @@ routed to another device (such as HDMI) is not included.
 - **Gain:** vertical zoom, independent of playback volume. At 4× gain the Studio
   amplitude axis spans ±0.25, so it always reads the true level as a fraction of full
   scale (FS). Anything outside the view is clipped visually, not changed in playback.
-- **Left / Right / Mix / Stereo:** channel display. Mix averages channels and
+- **Auto** (next to gain, on by default): sets the gain so recent audio fills about
+  80% of the view. It follows louder audio at once and eases back over about two
+  seconds when it gets quieter, between 0.5× and 20×, and holds steady during
+  silence. The gain box shows the automatic value; turning Auto off restores the
+  gain you set by hand.
+- **Left / Right / Mix / Stereo / XY:** channel display. Mix averages channels and
   may cancel opposite-phase content. Stereo displays the first two channels.
+  **XY** plots the left channel across and the right channel up, as an
+  oscilloscope's XY mode does: stereo music shows as a cloud whose width reflects the
+  stereo width, and oscilloscope music draws its pictures. The time setting becomes
+  the trace length (10–20 ms suits most material), and Studio's axes switch to Left
+  and Right on equal scales. A mono output draws a diagonal line.
 - **Trigger:** align the beginning near a recent rising zero crossing. Uses
   the first displayed channel. Falls back to the newest window when no crossing
-  exists; complex music will not necessarily look stable.
+  exists; complex music will not necessarily look stable. Not used in XY.
 - **Freeze:** hold the current snapshot. Time zoom and gain still work.
 - **Theme:** Volt neon, Cyberpunk, Amber CRT, Ice, Matrix, or Custom.
 - **Colors…:** opens one settings dialog with buttons for background and each
@@ -131,7 +143,7 @@ routed to another device (such as HDMI) is not included.
   enumeration may remain cached for the lifetime of the process.
 
 The window's position, each mode's size, the selected mode, refresh rate, stay-on-top choice,
-colors, device preference, time zoom, gain and channel settings
+colors, device preference, time zoom, gain, auto gain and channel settings
 are saved when scopesonic closes, under `HKEY_CURRENT_USER\Software\scopesonic`.
 Extra copies save under `instance1`, `instance2` and so on inside that key.
 

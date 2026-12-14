@@ -1,4 +1,4 @@
-"""Circular scope face; keeps the normal time/amplitude waveform coordinates."""
+"""Circular scope face: a time/amplitude waveform, or an XY shape, inside a circle."""
 import numpy as np
 from PySide6 import QtCore, QtGui, QtWidgets
 
@@ -9,6 +9,7 @@ class RoundView(QtWidgets.QWidget):
     def __init__(self):
         super().__init__()
         self.values = np.empty((0, 1))
+        self.xy = None
         self.theme = PRESETS[DEFAULT_THEME]
         self.trace_colors = (self.theme.left, self.theme.right)
         self.caption = ""
@@ -16,6 +17,14 @@ class RoundView(QtWidgets.QWidget):
 
     def set_trace(self, values, caption):
         self.values = values
+        self.xy = None
+        self.caption = caption
+        self.update()
+
+    def set_xy(self, left, right, caption):
+        """Draw the right channel against the left inside the circle."""
+        self.values = np.empty((0, 1))
+        self.xy = (left, right)
         self.caption = caption
         self.update()
 
@@ -50,29 +59,40 @@ class RoundView(QtWidgets.QWidget):
             font = painter.font()
             font.setPixelSize(max(8, min(11, int(size / 23))))
             painter.setFont(font)
-            painter.drawText(QtCore.QRectF(face.left() + radius * 0.2,
-                                           face.top() + radius * 0.35,
-                                           radius * 1.6, radius * 0.5),
-                             QtCore.Qt.AlignmentFlag.AlignCenter,
+            painter.drawText(self.stats_rect(face, radius), QtCore.Qt.AlignmentFlag.AlignCenter,
                              "\n".join(self.stats_lines))
 
+    @staticmethod
+    def stats_rect(face, radius):
+        """Just inside the top rim, clear of the trace's middle, mirroring the caption."""
+        return QtCore.QRectF(face.left() + radius * 0.4, face.top() + radius * 0.13,
+                             radius * 1.2, radius * 0.3)
+
     def _paint_traces(self, painter, face, radius):
+        center = face.center()
+        if self.xy is not None:
+            left, right = (np.clip(channel, -2, 2) * radius * 0.8 for channel in self.xy)
+            self._paint_path(painter, center.x() + left, center.y() - right,
+                             self.trace_colors[0])
+            return
         if len(self.values) <= 1:
             return
-        center_y = face.center().y()
+        xs = face.left() + face.width() * np.arange(len(self.values)) / (len(self.values) - 1)
         for channel in range(self.values.shape[1]):
-            path = QtGui.QPainterPath()
-            for i, value in enumerate(self.values[:, channel]):
-                point = QtCore.QPointF(face.left() + face.width() * i / (len(self.values) - 1),
-                                       center_y - float(np.clip(value, -2, 2)) * radius * 0.8)
-                if i == 0:
-                    path.moveTo(point)
-                else:
-                    path.lineTo(point)
-            color = QtGui.QColor(self.trace_colors[channel])
-            glow = QtGui.QColor(color)
-            glow.setAlpha(45)
-            painter.setPen(QtGui.QPen(glow, 7))
-            painter.drawPath(path)
-            painter.setPen(QtGui.QPen(color, 1.7))
-            painter.drawPath(path)
+            ys = center.y() - np.clip(self.values[:, channel], -2, 2) * radius * 0.8
+            self._paint_path(painter, xs, ys, self.trace_colors[channel])
+
+    @staticmethod
+    def _paint_path(painter, xs, ys, color):
+        if len(xs) <= 1:
+            return
+        path = QtGui.QPainterPath(QtCore.QPointF(float(xs[0]), float(ys[0])))
+        for x, y in zip(xs[1:], ys[1:]):
+            path.lineTo(float(x), float(y))
+        color = QtGui.QColor(color)
+        glow = QtGui.QColor(color)
+        glow.setAlpha(45)
+        painter.setPen(QtGui.QPen(glow, 7))
+        painter.drawPath(path)
+        painter.setPen(QtGui.QPen(color, 1.7))
+        painter.drawPath(path)

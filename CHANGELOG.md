@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- XY display: choose **XY** as the channel to plot the left channel against the right,
+  as an oscilloscope's XY mode does. It shows stereo width and the pictures drawn by
+  oscilloscope music, in every mode. The time setting becomes the trace length, and
+  Studio's axes switch to Left and Right on equal scales.
+- Auto gain, on by default: the trace is scaled so recent audio fills most of the view,
+  following louder audio at once and easing back over about two seconds. It holds
+  steady during silence. Turning it off restores the gain set by hand.
+- The right-click menu has a **Channel** submenu and an **Auto gain** toggle, so both
+  can be changed in Compact and Circular.
+
+### Changed
+- Circular shows its system stats just inside the top rim instead of near the middle,
+  where they covered the trace.
+- Controls that don't apply, such as Trigger in XY, are greyed out.
+
 ## 3.4.0
 
 ### Added

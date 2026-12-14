@@ -17,8 +17,8 @@ class PlotView(pg.PlotWidget):
         self.setMouseEnabled(x=False, y=False)
         self.hideButtons()
         self.showGrid(x=True, y=True, alpha=0.15)
-        self.setLabel("bottom", "Time (ms)")
-        self.setLabel("left", "Amplitude (FS)")
+        self.xy = False
+        self._label_axes()
         # Otherwise pyqtgraph rescales small ranges and relabels them, e.g. "mms".
         for axis in ("bottom", "left"):
             self.getAxis(axis).enableAutoSIPrefix(False)
@@ -31,12 +31,35 @@ class PlotView(pg.PlotWidget):
 
     def set_trace(self, x, values, window_ms, gain):
         """Plot true signal values; gain zooms the view, so the axis stays accurate."""
+        self._set_xy(False)
         for i in range(2):
             y = values[:, i] if i < values.shape[1] else np.empty(0)
             for curve in (self.curves[i], self.glows[i]):
                 curve.setData(x if len(y) else np.empty(0), y)
         self.setXRange(0, window_ms, padding=0)
         self.setYRange(-1 / gain, 1 / gain, padding=0)
+
+    def set_xy(self, left, right, gain):
+        """Plot the right channel against the left, on equal square scales."""
+        self._set_xy(True)
+        for curve in (self.curves[0], self.glows[0]):
+            curve.setData(left, right)
+        for curve in (self.curves[1], self.glows[1]):
+            curve.setData(np.empty(0), np.empty(0))
+        self.setXRange(-1 / gain, 1 / gain, padding=0)
+        self.setYRange(-1 / gain, 1 / gain, padding=0)
+
+    def _set_xy(self, xy):
+        if xy == self.xy:
+            return
+        self.xy = xy
+        # Equal scales keep a circle in the audio round; the square sits centered.
+        self.setAspectLocked(xy)
+        self._label_axes()
+
+    def _label_axes(self):
+        self.setLabel("bottom", "Left (FS)" if self.xy else "Time (ms)")
+        self.setLabel("left", "Right (FS)" if self.xy else "Amplitude (FS)")
 
     def set_theme(self, theme, trace_colors):
         self.setBackground(theme.background)
