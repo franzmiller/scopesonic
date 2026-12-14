@@ -1,6 +1,6 @@
 # scopesonic
 
-**See what you're hearing.**
+<img width="420" height="420" alt="demo" src="https://github.com/user-attachments/assets/fa020b60-236c-4c1a-b543-86abb1d8a200" />
 
 scopesonic draws the audio your Windows PC is playing as a live oscilloscope. It's built to stay on top while you work in other software, so your sound is always in view: tuck a glowing circular scope into a corner of the screen, or open the full view to inspect a waveform with labeled axes.
 
