@@ -11,6 +11,7 @@ No open bugs: everything through 3.3.0 is confirmed working on Windows.
 |---|---|---|---|
 | 5 | Feature | Spectrum analysis | Planned |
 | 6 | Feature | Rolling spectral analysis | Planned |
+| 13 | Change | Clearer setup console: show progress, finish with a summary, and don't tie the app to the console | Planned |
 
 ### 5. Spectrum analysis
 
@@ -24,6 +25,16 @@ this needs every sample exactly once, but `Capture.read()` returns the most rece
 on each tick. Capture will need a way to read only the audio that's new since the last
 read.
 
+### 13. Clearer setup console
+
+Seen on Windows: `1 - Setup (run first).bat` looks stuck and is easy to close too early.
+- Creating `.venv` prints nothing for 10 to 30 seconds. Print a status line before each
+  step, such as "Creating the Python environment…" and "Downloading libraries…".
+- The console stays open while scopesonic runs, with no explanation, and closing it also
+  closes scopesonic. Start the app with `pythonw.exe` instead, so it runs on its own.
+- End with a summary (setup finished, start scopesonic with
+  `2 - Launch scopesonic.vbs` from now on) and "Press any key to close this window".
+
 ## Ideas
 
 | ID | Type | Summary | Status |
@@ -34,3 +45,4 @@ read.
 | 10 | Change | Refactor the controls into a module that other modes can toggle | Idea |
 | 11 | Change | Rename Compact to Boxed, make its S/M/L sizes 50% larger, and allow stretching as in Studio | Idea |
 | 12 | Feature | XYZ oscilloscope mode | Idea |
+| 14 | Feature | Optional system stats line naming the app or window using the most CPU or memory right now | Idea |

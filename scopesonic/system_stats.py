@@ -27,7 +27,7 @@ class SystemStats:
 
     def sample(self):
         if psutil is None:
-            return "Stats need psutil", "Run start.bat to install"
+            return "Stats need psutil", "Run 1 - Setup again"
         try:
             cpu = psutil.cpu_percent(interval=None)
             memory = psutil.virtual_memory().percent

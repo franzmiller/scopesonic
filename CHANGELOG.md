@@ -14,6 +14,10 @@
 - Compact and Circular now share one size: a circle's diameter becomes Compact's width,
   with a height of half that. Studio keeps its own size. Compact first opens at Medium
   (280 x 140) instead of 360 x 160.
+- The setup and launch files are renamed `1 - Setup (run first).bat` (was `start.bat`)
+  and `2 - Launch scopesonic.vbs` (was `Launch scopesonic.vbs`), so the order is clear.
+  Setup now says what it's doing and that it only needs to run once, and the README
+  explains that scopesonic is portable, with nothing installed outside its folder.
 
 ## 3.3.0
 

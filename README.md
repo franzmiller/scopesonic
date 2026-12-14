@@ -30,28 +30,34 @@ Spectrum and spectrogram views are planned. Ideas and bug reports are welcome: l
 
 ## Run on Windows 10
 
-1. Download or clone this repository to a normal local folder.
+scopesonic is portable: there's no installer, and everything it needs stays in its own
+folder. To remove it, quit it and delete the folder.
+
+1. Download or clone this repository to a normal local folder. A name like
+   `scopesonic-portable` makes it clear that the folder is the app.
 2. Install **64-bit Python 3.14** (the regular build, not free-threaded) from
    python.org, including the Python launcher. To use another version (3.11 or later),
-   change `py -3.14` in `start.bat`.
-3. Double-click `start.bat`. On first launch it creates a local `.venv` and
-   downloads the dependencies. Internet access is needed for installation.
+   change `py -3.14` in `1 - Setup (run first).bat`.
+3. Double-click **`1 - Setup (run first).bat`**. You only need to do this once. It
+   creates a private Python environment (`.venv`) in the folder, downloads the libraries
+   scopesonic needs, and starts scopesonic. Internet access is needed for this step.
+   The first run can sit quietly for up to a minute while it works. Leave its window
+   open while scopesonic runs: closing it closes scopesonic too.
 4. Select your playback device in scopesonic and play some Windows audio.
    Start with a browser or music player to verify capture.
 
-The launcher checks dependencies on subsequent runs. To launch without that
-step or a console window, double-click **Launch scopesonic.vbs** after the first
-setup. It starts the virtual environment's `pythonw.exe` independently and exits.
-You can make a desktop shortcut to this launcher. Keep `start.bat` for setup and
-troubleshooting, since it shows diagnostic output.
+After that, start scopesonic with **`2 - Launch scopesonic.vbs`**. It opens scopesonic
+without a console window, and you can make a desktop shortcut to it. Run
+`1 - Setup (run first).bat` again after updating scopesonic, or if it won't start: it
+rechecks the libraries and shows diagnostic output.
 
 scopesonic uses a tool-window style, so it has no normal Windows taskbar button
 or Alt+Tab entry. A **system-tray icon** (possibly in the tray's hidden-icons
 arrow) provides Show scope, Hide scope, and Quit. Double-click the tray icon to
 bring the scope forward. The title-strip minimize button hides to the tray;
 the close button exits. If Windows disables VBScript, make a shortcut targeting
-`"C:\path\to\scopesonic\.venv\Scripts\pythonw.exe" -m scopesonic`, with **Start in** set
-to `C:\path\to\scopesonic`, instead. Substitute your actual folder paths.
+`"C:\path\to\scopesonic-portable\.venv\Scripts\pythonw.exe" -m scopesonic`, with **Start in** set
+to `C:\path\to\scopesonic-portable`, instead. Substitute your actual folder paths.
 
 Closing scopesonic, or choosing Quit from the tray, ends the program. Hiding it to the
 tray stops rendering and stats updates until you show it again, but audio capture keeps
