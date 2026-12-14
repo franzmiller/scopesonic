@@ -100,6 +100,8 @@ routed to another device (such as HDMI) is not included.
   **Shift+drag** to resize (drag to the right to enlarge a circle). Right-click
   for modes, refresh rates, colors, freeze, stay-on-top, size presets, and Close.
   Choose **All settings (Studio)** to return to the full controls.
+  Compact and Circular share one size: a circle's diameter becomes Compact's width,
+  with a height of half that. Studio keeps its own size.
 - **Time in ms:** duration across the entire graph, 0.5–50 ms. Mouse wheel over
   the graph zooms the same setting. Defaults to 5 ms.
 - **Gain:** vertical zoom, independent of playback volume. At 4× gain the Studio
@@ -117,7 +119,7 @@ routed to another device (such as HDMI) is not included.
   leaves the previous scheme intact. Uses non-native Qt color pickers, and opens
   after the right-click popup releases its mouse grab.
 - **Controls:** hide the settings for a cleaner, more compact view.
-- Drag the title strip to move; drag the lower-right grip to resize.
+- Drag the title strip to move; drag any edge or corner to resize.
 - **Refresh outputs:** retry capture or update the selection. If you plug in a
   new interface and it does not appear, restart scopesonic; PortAudio's device
   enumeration may remain cached for the lifetime of the process.

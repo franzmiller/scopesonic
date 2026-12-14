@@ -91,28 +91,48 @@ class ModeAndSettingsTests(WindowTestCase):
 
 
 class PositionTests(WindowTestCase):
-    def test_changing_mode_keeps_the_position_and_each_modes_size(self):
+    def test_changing_mode_keeps_the_center(self):
         widget = self.make_window()
-        widget.controls.mode.setCurrentText("Compact")
-        widget.resize(400, 200)
         widget.controls.mode.setCurrentText("Circular")
         widget.resize(300, 300)
-        widget.move(30, 90)
-        for mode, size in (("Compact", (400, 200)), ("Circular", (300, 300)),
-                           ("Studio", None), ("Compact", (400, 200))):
+        # Centered on the 800 x 800 test screen, so even Studio fits without shifting.
+        widget.move(250, 250)
+        center = widget.geometry().center()
+        for mode in ("Compact", "Circular", "Studio", "Compact"):
             widget.controls.mode.setCurrentText(mode)
-            self.assertEqual(widget.pos(), QtCore.QPoint(30, 90), mode)
-            if size:
-                self.assertEqual(widget.size(), QtCore.QSize(*size), mode)
+            self.assertLessEqual(
+                (widget.geometry().center() - center).manhattanLength(), 2, mode)
+
+    def test_switching_modes_back_and_forth_does_not_drift(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Circular")
+        # An odd size difference would round the same way each time and creep.
+        widget.resize(281, 281)
+        widget.controls.mode.setCurrentText("Studio")
+        widget.move(30, 250)
+        studio_position = widget.pos()
+        for _ in range(5):
+            widget.controls.mode.setCurrentText("Circular")
+            widget.controls.mode.setCurrentText("Studio")
+        self.assertEqual(widget.pos(), studio_position)
+
+    def test_moving_between_changes_centers_on_the_new_spot(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Circular")
+        widget.move(400, 300)
+        center = widget.geometry().center()
+        widget.controls.mode.setCurrentText("Compact")
+        self.assertLessEqual((widget.geometry().center() - center).manhattanLength(), 2)
 
     def test_a_larger_mode_shifts_only_enough_to_stay_on_screen(self):
         widget = self.make_window()
         widget.controls.mode.setCurrentText("Compact")
         area = widget.screen().availableGeometry()
-        widget.move(area.right() - widget.width() + 1, 20)
+        widget.move(area.right() - widget.width() + 1, area.top() + 20)
         widget.controls.mode.setCurrentText("Studio")
+        # Centered, the taller and wider Studio would poke past the right and top edges.
         self.assertEqual(widget.frameGeometry().right(), area.right())
-        self.assertEqual(widget.y(), 20)
+        self.assertEqual(widget.y(), area.top())
 
     def test_position_is_restored_in_any_mode(self):
         widget = self.make_window()
@@ -122,6 +142,61 @@ class PositionTests(WindowTestCase):
         restored = self.make_window()
         self.assertEqual(restored.active_mode, "Circular")
         self.assertEqual(restored.pos(), QtCore.QPoint(140, 110))
+
+
+class SharedFaceSizeTests(WindowTestCase):
+    def size_in(self, widget, mode):
+        widget.controls.mode.setCurrentText(mode)
+        return widget.size()
+
+    def test_circular_size_carries_over_to_compact_and_back(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Circular")
+        widget.resize(420, 420)
+        self.assertEqual(self.size_in(widget, "Compact"), QtCore.QSize(420, 210))
+        widget.resize(180, 100)
+        self.assertEqual(self.size_in(widget, "Circular"), QtCore.QSize(180, 180))
+
+    def test_compact_never_goes_below_its_minimum_height(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Circular")
+        widget.resize(170, 170)
+        self.assertEqual(self.size_in(widget, "Compact"), QtCore.QSize(170, 100))
+
+    def test_a_custom_compact_height_is_not_kept(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Compact")
+        widget.resize(400, 300)
+        self.size_in(widget, "Circular")
+        self.assertEqual(self.size_in(widget, "Compact"), QtCore.QSize(400, 200))
+
+    def test_the_shared_size_survives_a_trip_through_studio(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Circular")
+        widget.resize(420, 420)
+        studio = self.size_in(widget, "Studio")
+        self.assertNotEqual(studio, QtCore.QSize(420, 420))
+        self.assertEqual(self.size_in(widget, "Compact"), QtCore.QSize(420, 210))
+
+    def test_studio_keeps_its_own_size(self):
+        widget = self.make_window()
+        widget.resize(700, 320)
+        self.size_in(widget, "Circular")
+        widget.resize(200, 200)
+        self.assertEqual(self.size_in(widget, "Studio"), QtCore.QSize(700, 320))
+
+    def test_the_shared_size_is_remembered_after_restarting(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Circular")
+        widget.resize(420, 420)
+        widget.controls.mode.setCurrentText("Studio")
+        widget.close()
+        restored = self.make_window()
+        self.assertEqual(self.size_in(restored, "Compact"), QtCore.QSize(420, 210))
+
+    def test_first_use_starts_at_medium(self):
+        widget = self.make_window()
+        self.assertEqual(self.size_in(widget, "Compact"), QtCore.QSize(280, 140))
 
 
 class ControlsFitTests(WindowTestCase):
@@ -163,6 +238,75 @@ class ControlsFitTests(WindowTestCase):
         widget.controls.mode.setCurrentText("Compact")
         widget.resize(160, 100)
         self.assertEqual(widget.size(), QtCore.QSize(160, 100))
+
+
+def mouse_event(kind, position, button=QtCore.Qt.MouseButton.NoButton):
+    point = QtCore.QPointF(position)
+    return QtGui.QMouseEvent(kind, point, point, button, button,
+                             QtCore.Qt.KeyboardModifier.NoModifier)
+
+
+class StudioResizeTests(WindowTestCase):
+    Edge = QtCore.Qt.Edge
+    Cursor = QtCore.Qt.CursorShape
+
+    def hover(self, widget, x, y):
+        widget.mouseMoveEvent(mouse_event(QtCore.QEvent.Type.MouseMove, QtCore.QPoint(x, y)))
+        return widget.cursor().shape()
+
+    def test_every_edge_and_corner_shows_its_resize_cursor(self):
+        widget = self.make_window()
+        right, bottom = widget.width() - 1, widget.height() - 1
+        middle_x, middle_y = widget.width() // 2, widget.height() // 2
+        for (x, y), cursor in (
+                ((0, middle_y), self.Cursor.SizeHorCursor),
+                ((right, middle_y), self.Cursor.SizeHorCursor),
+                ((middle_x, 0), self.Cursor.SizeVerCursor),
+                ((middle_x, bottom), self.Cursor.SizeVerCursor),
+                ((0, 0), self.Cursor.SizeFDiagCursor),
+                ((right, bottom), self.Cursor.SizeFDiagCursor),
+                ((right, 0), self.Cursor.SizeBDiagCursor),
+                ((0, bottom), self.Cursor.SizeBDiagCursor),
+                # Along an edge but close to a corner still grabs the corner.
+                ((right - 10, bottom), self.Cursor.SizeFDiagCursor)):
+            self.assertEqual(self.hover(widget, x, y), cursor, (x, y))
+
+    def test_moving_off_the_border_restores_the_normal_cursor(self):
+        widget = self.make_window()
+        self.hover(widget, 0, widget.height() // 2)
+        self.assertEqual(self.hover(widget, 7, widget.height() // 2), self.Cursor.ArrowCursor)
+        self.hover(widget, 0, widget.height() // 2)
+        widget.leaveEvent(QtCore.QEvent(QtCore.QEvent.Type.Leave))
+        self.assertEqual(widget.cursor().shape(), self.Cursor.ArrowCursor)
+
+    def test_controls_do_not_inherit_a_resize_cursor(self):
+        widget = self.make_window()
+        self.hover(widget, 0, widget.height() // 2)
+        self.assertEqual(widget.controls.cursor().shape(), self.Cursor.ArrowCursor)
+
+    def test_pressing_the_border_starts_a_system_resize(self):
+        widget = self.make_window()
+        corner = QtCore.QPoint(widget.width() - 1, widget.height() - 1)
+        with patch.object(QtGui.QWindow, "startSystemResize", return_value=True) as resize:
+            widget.mousePressEvent(mouse_event(QtCore.QEvent.Type.MouseButtonPress, corner,
+                                               QtCore.Qt.MouseButton.LeftButton))
+        resize.assert_called_once_with(self.Edge.RightEdge | self.Edge.BottomEdge)
+        self.assertIsNone(widget.drag_origin)
+
+    def test_title_strip_still_drags_below_the_top_border(self):
+        widget = self.make_window()
+        with patch.object(QtGui.QWindow, "startSystemResize") as resize:
+            widget.mousePressEvent(mouse_event(
+                QtCore.QEvent.Type.MouseButtonPress, QtCore.QPoint(100, 20),
+                QtCore.Qt.MouseButton.LeftButton))
+        resize.assert_not_called()
+        self.assertIsNotNone(widget.drag_origin)
+
+    def test_only_studio_has_a_resize_border(self):
+        widget = self.make_window()
+        for mode in ("Compact", "Circular"):
+            widget.controls.mode.setCurrentText(mode)
+            self.assertFalse(widget.resize_edges(QtCore.QPoint(0, 0)), mode)
 
 
 class ChannelColorTests(WindowTestCase):

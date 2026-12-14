@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Studio can be resized from any edge or corner, and hovering the border shows the
+  matching resize cursor. This replaces the small, hard-to-see grip in the lower-right.
+
+### Changed
+- Changing mode now keeps the window's center in place instead of its top-left corner,
+  so switching from Studio to Circular puts the circle in the middle of where Studio was.
+  Switching back and forth returns each mode to exactly where it was. If the new mode
+  wouldn't fit, the window still shifts just enough to stay on screen.
+- Compact and Circular now share one size: a circle's diameter becomes Compact's width,
+  with a height of half that. Studio keeps its own size. Compact first opens at Medium
+  (280 x 140) instead of 360 x 160.
+
 ## 3.3.0
 
 ### Fixed
