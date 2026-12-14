@@ -11,7 +11,7 @@ No open bugs: everything through 3.4.0 is confirmed working on Windows.
 |---|---|---|---|
 | 5 | Feature | Spectrum analysis | Planned |
 | 6 | Feature | Rolling spectral analysis | Planned |
-| 13 | Change | Clearer setup console: show progress, finish with a summary, and don't tie the app to the console | Planned |
+| 13 | Change | Clearer setup console: finish with a summary, and don't tie the app to the console | Planned |
 
 ### 5. Spectrum analysis
 
@@ -27,11 +27,12 @@ read.
 
 ### 13. Clearer setup console
 
-Seen on Windows: `1 - Setup (run first).bat` looks stuck and is easy to close too early.
-- Creating `.venv` prints nothing for 10 to 30 seconds. Print a status line before each
-  step, such as "Creating the Python environment…" and "Downloading libraries…".
-- The console stays open while scopesonic runs, with no explanation, and closing it also
-  closes scopesonic. Start the app with `pythonw.exe` instead, so it runs on its own.
+Seen on Windows: `1 - Setup (run first).bat` looked stuck and was easy to close too early.
+Setup now numbers its steps, shows "[ Loading... ]" during slow steps, and says to leave
+its window open. What's left:
+- The console stays open while scopesonic runs, and closing it also closes scopesonic.
+  Start the app with `pythonw.exe` instead, so it runs on its own, but first make sure
+  startup errors still show somewhere: today they appear in this console.
 - End with a summary (setup finished, start scopesonic with
   `2 - Launch scopesonic.vbs` from now on) and "Press any key to close this window".
 

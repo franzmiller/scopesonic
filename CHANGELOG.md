@@ -17,6 +17,8 @@
 - Circular shows its system stats just inside the top rim instead of near the middle,
   where they covered the trace.
 - Controls that don't apply, such as Trigger in XY, are greyed out.
+- Setup numbers its steps, shows "[ Loading... ]" while a slow step runs, and says to
+  leave its window open while scopesonic runs.
 
 ## 3.4.0
 
