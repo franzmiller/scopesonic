@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.4.0
 
 ### Added
 - Studio can be resized from any edge or corner, and hovering the border shows the
