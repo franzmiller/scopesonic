@@ -4,8 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scopesonic"
-description = "Desktop oscilloscope widget for the sound card's output"
+description = "A live, always-on-top oscilloscope for your Windows audio"
 readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dynamic = ["version", "dependencies"]
 

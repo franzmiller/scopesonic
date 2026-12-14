@@ -12,3 +12,4 @@ dist/
 
 # Raw AI session logs: these include local paths and home-directory listings
 docs/history/
+*transcript*

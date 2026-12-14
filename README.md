@@ -1,19 +1,42 @@
-# scopesonic — Windows desktop audio widget
+# scopesonic
 
-A resizable oscilloscope with optional always-on-top mode: fresh audio snapshots
-at 1, 5, 10, 20, 30, or 60 FPS, held until the next update. Captures the combined Windows audio on **one
-selected playback output**. Audio is kept in memory, never recorded to disk.
+**See what you're hearing.**
+
+scopesonic draws the audio your Windows PC is playing as a live oscilloscope. It's built to stay on top while you work in other software, so your sound is always in view: tuck a glowing circular scope into a corner of the screen, or open the full view to inspect a waveform with labeled axes.
+
+<!-- TODO: add a GIF of the three modes reacting to music -->
+
+## Three ways to watch
+
+- **Circular:** a round, glowing scope that's mostly there to look good.
+- **Compact:** a small rectangular scope that stays out of the way.
+- **Studio:** full controls and labeled axes for a closer look at the signal.
+
+## Why you might like it
+
+- **Make it yours:** choose from five color themes or build your own, then set the size and stay-on-top behavior.
+- **Zoom into the waveform:** go from 50 ms down to 0.5 ms, with refresh rates up to 60 FPS.
+- **Run several at once:** each copy remembers its own position and settings.
+- **Keep an eye on your system:** add small CPU, RAM, and network readouts if you want them.
+- **Stay private:** audio is held in memory only and never recorded to disk.
+
+## Good to know
+
+scopesonic shows the Windows mix for one playback device. Audio sent straight to an ASIO driver, as many DAWs do, can bypass that mix and won't appear.
+
+## What's next
+
+Spectrum and spectrogram views are planned. Ideas and bug reports are welcome: localt0ast@proton.me or open an issue.
 
 ## Run on Windows 10
 
-1. Copy this entire folder from Kali to Windows (for example, using your VM's
-   shared folder).
+1. Download or clone this repository to a normal local folder.
 2. Install **64-bit Python 3.14** (the regular build, not free-threaded) from
    python.org, including the Python launcher. To use another version (3.11 or later),
    change `py -3.14` in `start.bat`.
 3. Double-click `start.bat`. On first launch it creates a local `.venv` and
    downloads the dependencies. Internet access is needed for installation.
-4. Select the Volt 2 playback entry in the widget and play some Windows audio.
+4. Select your playback device in scopesonic and play some Windows audio.
    Start with a browser or music player to verify capture.
 
 The launcher checks dependencies on subsequent runs. To launch without that
@@ -22,7 +45,7 @@ setup. It starts the virtual environment's `pythonw.exe` independently and exits
 You can make a desktop shortcut to this launcher. Keep `start.bat` for setup and
 troubleshooting, since it shows diagnostic output.
 
-The widget uses a tool-window style, so it has no normal Windows taskbar button
+scopesonic uses a tool-window style, so it has no normal Windows taskbar button
 or Alt+Tab entry. A **system-tray icon** (possibly in the tray's hidden-icons
 arrow) provides Show scope, Hide scope, and Quit. Double-click the tray icon to
 bring the scope forward. The title-strip minimize button hides to the tray;
@@ -30,45 +53,45 @@ the close button exits. If Windows disables VBScript, make a shortcut targeting
 `"C:\path\to\scopesonic\.venv\Scripts\pythonw.exe" -m scopesonic`, with **Start in** set
 to `C:\path\to\scopesonic`, instead. Substitute your actual folder paths.
 
-Closing the widget, or choosing Quit from the tray, ends the program. Hiding it to the
+Closing scopesonic, or choosing Quit from the tray, ends the program. Hiding it to the
 tray stops rendering and stats updates until you show it again, but audio capture keeps
 running so the trace is current as soon as it reappears.
 
 ## Running several copies
 
-Launch again to open another widget, for example one in each corner of the screen. Each
+Launch again to open another scope, for example one in each corner of the screen. Each
 running copy is numbered in the order it claims a slot, has its own tray icon ("#2" and
 so on in the tooltip), and remembers its own mode, position and settings. The next time
 you launch that many copies, each picks up the settings of its slot.
 
-## Volt 2 and ASIO
+## ASIO and audio interfaces
 
 WASAPI loopback observes the Windows playback mix for the selected device.
-Selecting Volt 2 does **not** turn this into an ASIO output tap. A DAW using
-the Volt's ASIO driver can bypass that Windows mix, so its audio may not appear.
+Selecting an audio interface does **not** turn this into an ASIO output tap. A DAW
+using an ASIO driver can bypass that Windows mix, so its audio may not appear.
 Hardware direct monitoring likewise is not part of the Windows playback mix.
-This prototype does not open or alter your ASIO driver settings.
+scopesonic does not open or alter your ASIO driver settings.
 
-If you need the DAW waveform later, the next step is a DAW-side audio send or
-virtual routing arrangement that exposes that signal to a capture endpoint.
-Do not assume the Volt 2 has a hardware loopback endpoint. For now, test with
-ordinary Windows playback; if the DAW holds the device exclusively, close it
-while testing. Audio routed to another device (such as HDMI) is not included.
+To see a DAW's output, route it through a DAW-side audio send or a virtual routing
+arrangement that exposes the signal to a capture endpoint. Do not assume your
+interface has a hardware loopback endpoint. For a first test, use ordinary Windows
+playback; if the DAW holds the device exclusively, close it while testing. Audio
+routed to another device (such as HDMI) is not included.
 
 ## Controls
 
 - **Mode:** Studio has the full controls and labeled axes. Compact is a small
-  rectangular scope. Circular is a round widget with a glowing
+  rectangular scope. Circular is a round scope with a glowing
   rim and a clean face (no rings or crosshairs); the trace still shows time horizontally and amplitude
   vertically (it is not a polar or stereo vectorscope).
 - **FPS:** 1 retains the original snapshot behavior. Try 30 FPS for a live view,
   or 60 FPS for faster refresh. Actual cadence depends on CPU, Windows scheduling,
   and audio delivery. Time zoom remains independent of refresh rate.
-- **Stay on top:** toggle whether the widget stays above ordinary windows.
+- **Stay on top:** toggle whether the scope stays above ordinary windows.
 - **System stats:** optional small overall CPU and RAM percentages, plus network
   receive (↓) and send (↑) throughput. Updates every **two seconds**, independently
   of audio FPS and Freeze. Toggle it in Studio or the right-click menu; the choice
-  is saved. Figures describe the machine running the widget (your Windows host).
+  is saved. Figures describe the machine running scopesonic.
   Network throughput is aggregated across interfaces, not a percentage of link
   capacity; VPN/virtual adapters may count the same traffic more than once.
   K/M/G represent binary multiples of bytes per second. The first sample appears
@@ -93,15 +116,15 @@ while testing. Audio routed to another device (such as HDMI) is not included.
   trace. Pick colors, then press OK in the settings dialog to apply them; Cancel
   leaves the previous scheme intact. Uses non-native Qt color pickers, and opens
   after the right-click popup releases its mouse grab.
-- **Controls:** hide the settings to make a cleaner compact widget.
+- **Controls:** hide the settings for a cleaner, more compact view.
 - Drag the title strip to move; drag the lower-right grip to resize.
 - **Refresh outputs:** retry capture or update the selection. If you plug in a
-  new interface and it does not appear, restart the widget; PortAudio's device
+  new interface and it does not appear, restart scopesonic; PortAudio's device
   enumeration may remain cached for the lifetime of the process.
 
 The window's position, each mode's size, the selected mode, refresh rate, stay-on-top choice,
 colors, device preference, time zoom, gain and channel settings
-are saved when the widget closes, under `HKEY_CURRENT_USER\Software\scopesonic`.
+are saved when scopesonic closes, under `HKEY_CURRENT_USER\Software\scopesonic`.
 Extra copies save under `instance1`, `instance2` and so on inside that key.
 
 ## Seeing a couple of cycles
@@ -115,7 +138,7 @@ Use `window_ms = 2000 / frequency_Hz` for approximately two cycles:
 | 1 kHz | 2 ms |
 
 This is manual time zoom, not pitch-tracking auto-zoom. Music has overlapping
-frequencies and doesn't always have a single repeating cycle. The widget samples
+frequencies and doesn't always have a single repeating cycle. scopesonic samples
 the recent waveform at the selected refresh rate; it is not an overview of all
 audio between updates. Timer timing is approximate, not a precision measurement
 clock. The capture buffer retains recent audio across refreshes, allowing longer
@@ -131,23 +154,8 @@ On **Windows**, in this folder after setup:
 .venv\Scripts\python.exe -m PyInstaller --noconfirm --onefile --windowed --name scopesonic --paths . --collect-all pyaudiowpatch scopesonic\__main__.py
 ```
 
-The result is `dist\scopesonic.exe`. Building the Windows executable from Kali
+The result is `dist\scopesonic.exe`. Building the Windows executable from Linux
 is not supported by this workflow.
-
-## Updating an existing Windows copy
-
-Close the widget and confirm no old copy is still running. Versions before 3.0.1 left a
-hidden `pythonw.exe` behind after closing, so end any of those that are running from
-this folder in Task Manager.
-
-Then replace the folder's contents with the new version. If you renamed the folder,
-delete `.venv` so `start.bat` can rebuild it. Delete anything left from older versions:
-`volt_scope\`, `sound_scope\`, `scope.py`, `signal_processing.py`, `system_stats.py`,
-`Launch Volt Scope.vbs` and `Launch sound-scope.vbs`. Run `start.bat` once, then use
-`Launch scopesonic.vbs` as usual, and point any desktop shortcut at it.
-
-Settings saved under the old Volt Scope or sound-scope names move across automatically
-the first time the new version starts.
 
 ## Development
 
@@ -169,7 +177,6 @@ scopesonic/
     gestures.py         drag, Shift+drag resize and wheel zoom on the faces
     color_dialog.py     custom color editor
 tests/                  run offscreen with synthetic audio
-docs/history/           raw AI session logs, kept out of git
 ```
 
 Audio flows one way: `Capture` fills a rolling buffer on its own thread, then on each
@@ -186,7 +193,7 @@ python -m venv .venv
 ```
 
 The app itself only starts on Windows, but the tests run anywhere, using a fake capture
-source and no display. They can't cover real WASAPI capture, window mamodeg or desktop
+source and no display. They can't cover real WASAPI capture, window masking or desktop
 interaction. Check those on Windows: browser playback, silence, switching outputs,
 drag and resize, the circular clip, hiding to the tray, closing (the process should
 leave Task Manager) and running two copies.
@@ -195,3 +202,7 @@ leave Task Manager) and running two copies.
 - **Add a color theme:** add a line to `PRESETS` in `themes.py`.
 - **Add a release:** update `__version__` in `scopesonic/__init__.py` and `CHANGELOG.md`.
 - **Name style:** the product is always `scopesonic`, all lowercase.
+
+---
+
+*scopesonic is free software under the GPL-3.0-or-later license.*
