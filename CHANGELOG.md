@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.5.0
 
 ### Added
 - XY display: choose **XY** as the channel to plot the left channel against the right,

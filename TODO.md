@@ -3,7 +3,7 @@
 Open bugs and planned changes. Once the project is on GitHub, these can move to GitHub
 Issues. Remove an item once it's confirmed on Windows; `CHANGELOG.md` keeps the history.
 
-No open bugs: everything through 3.4.0 is confirmed working on Windows.
+No open bugs: everything through 3.5.0 is confirmed working on Windows.
 
 ## Next steps
 
