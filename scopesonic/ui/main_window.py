@@ -135,7 +135,7 @@ class ScopeWindow(QtWidgets.QWidget):
         self.footer_widget = QtWidgets.QWidget()
         footer = QtWidgets.QHBoxLayout(self.footer_widget)
         footer.setContentsMargins(0, 0, 0, 0)
-        self.status = QtWidgets.QLabel("Select a Windows playback output")
+        self.status = QtWidgets.QLabel("Select a playback output")
         footer.addWidget(self.status, 1)
         layout.addWidget(self.footer_widget)
 
@@ -218,7 +218,7 @@ class ScopeWindow(QtWidgets.QWidget):
         if self.capture.error:
             self.status.setText(f"Capture error: {self.capture.error}")
             return
-        if self.capture.stream is None:
+        if not self.capture.running:
             return
         audio = self.capture.read()
         self.held = audio
@@ -226,7 +226,7 @@ class ScopeWindow(QtWidgets.QWidget):
             self.update_auto_gain()
         self.render()
         if not len(audio):
-            self.status.setText("No audio frames · play Windows audio, or reselect the output")
+            self.status.setText("No audio frames · play some audio, or reselect the output")
         else:
             peak = float(np.max(np.abs(audio)))
             db = 20 * np.log10(max(peak, 1e-8))
@@ -275,19 +275,19 @@ class ScopeWindow(QtWidgets.QWidget):
     def refresh_devices(self):
         combo = self.controls.device
         previous = combo.currentData()
-        preferred = previous["name"] if previous else self.settings.value("device", "")
+        preferred = previous.name if previous else self.settings.value("device", "")
         combo.blockSignals(True)
         combo.clear()
         try:
-            devices = self.capture.devices()
-            default = self.capture.default_index()
+            outputs = self.capture.outputs()
+            default = self.capture.default_output_id()
             selected = 0
-            for i, device in enumerate(devices):
-                combo.addItem(device["name"], device)
-                if int(device["index"]) == default:
+            for i, output in enumerate(outputs):
+                combo.addItem(output.name, output)
+                if output.id == default:
                     selected = i
-            for i, device in enumerate(devices):
-                if device["name"] == preferred:
+            for i, output in enumerate(outputs):
+                if output.name == preferred:
                     selected = i
             combo.setCurrentIndex(selected)
         except Exception as exc:
@@ -299,14 +299,14 @@ class ScopeWindow(QtWidgets.QWidget):
     def select_device(self, *_):
         self.held = np.empty((0, 2))
         self.render()
-        device = self.controls.device.currentData()
-        if device is None:
+        output = self.controls.device.currentData()
+        if output is None:
             self.capture.stop()
-            self.status.setText("No loopback outputs found. Enable a Windows playback device.")
+            self.status.setText(self.capture.no_outputs_help)
             return
         try:
-            self.capture.start(device)
-            self.status.setText("Listening to Windows output · ASIO-only audio may bypass this")
+            self.capture.start(output)
+            self.status.setText(self.capture.listening_note)
         except Exception as exc:
             self.status.setText(f"Capture failed: {exc}")
             self.status.setToolTip(str(exc))

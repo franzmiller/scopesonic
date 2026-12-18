@@ -435,7 +435,7 @@ class AutoGainTests(WindowTestCase):
         gain = widget.controls.gain.value()
         widget.freeze.setChecked(True)
         widget.capture = FakeCapture()
-        widget.capture.stream = True
+        widget.capture.running = True
         widget.tick()
         self.assertEqual(widget.controls.gain.value(), gain)
 

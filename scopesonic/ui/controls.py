@@ -124,6 +124,6 @@ class ControlsPanel(QtWidgets.QWidget):
             "fps": self.fps.currentText(),
             "pin": self.pin.isChecked(),
             "show_stats": self.show_stats.isChecked(),
-            "device": (self.device.currentData() or {}).get("name", ""),
+            "device": getattr(self.device.currentData(), "name", ""),
         }.items():
             settings.setValue(key, value)

@@ -12,8 +12,6 @@ from .ui.main_window import ScopeWindow
 
 
 def main():
-    if sys.platform != "win32":
-        raise SystemExit(f"{APP_NAME} currently requires Windows (WASAPI loopback capture).")
     app = QtWidgets.QApplication(sys.argv)
     # Hiding to the tray must not quit, and Tool windows don't count as "last window"
     # for Qt anyway, so the app quits only through ScopeWindow.closed.

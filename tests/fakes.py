@@ -1,6 +1,9 @@
 """Test doubles shared across test modules."""
 import numpy as np
 
+from scopesonic.capture import Output
+from scopesonic.capture.windows import WindowsBackend
+
 
 class FakeCapture:
     """Stands in for Capture, producing a full-scale 440 Hz stereo tone."""
@@ -8,22 +11,25 @@ class FakeCapture:
     rate = 48000
     channels = 2
     error = ""
-    stream = None
+    running = False
+    # The real status texts, because their length sets the window's minimum width.
+    listening_note = WindowsBackend.listening_note
+    no_outputs_help = WindowsBackend.no_outputs_help
 
     def __init__(self):
         self.read_count = 0
 
-    def devices(self):
-        return [{"name": "Synthetic", "index": 0}]
+    def outputs(self):
+        return [Output(0, "Synthetic", self.rate, self.channels)]
 
-    def default_index(self):
+    def default_output_id(self):
         return 0
 
-    def start(self, device):
-        self.stream = True
+    def start(self, output):
+        self.running = True
 
     def stop(self):
-        self.stream = None
+        self.running = False
 
     def read(self):
         self.read_count += 1
@@ -31,4 +37,4 @@ class FakeCapture:
         return np.column_stack((tone, -tone))
 
     def close(self):
-        self.stream = None
+        self.running = False

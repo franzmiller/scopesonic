@@ -36,8 +36,7 @@ RUN_MAIN = textwrap.dedent("""
                 QtCore.QTimer.singleShot(150, self.close)
 
     settings = lambda slot: QtCore.QSettings(ini, QtCore.QSettings.Format.IniFormat)
-    with patch.object(sys, "platform", "win32"), \\
-            patch.object(app, "Capture", FakeCapture), \\
+    with patch.object(app, "Capture", FakeCapture), \\
             patch.object(app, "ScopeWindow", SelfClosingWindow), \\
             patch.object(app, "open_settings", settings), \\
             patch.object(app, "migrate_legacy_settings", lambda: False), \\
