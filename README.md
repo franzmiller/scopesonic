@@ -48,7 +48,8 @@ by its Python and Qt versions.
 3. Double-click **`1 - Setup (run first).bat`**. You only need to do this once. It
    creates a private Python environment (`.venv`) in the folder, downloads the libraries
    scopesonic needs, and starts scopesonic. Internet access is needed for this step.
-   The first run can sit quietly for up to a minute while it works. Leave its window
+   The first run downloads a few hundred MB of libraries and can sit quietly for a few
+   minutes on a slow connection. The folder grows to roughly 800 MB. Leave its window
    open while scopesonic runs: closing it closes scopesonic too.
 4. Select your playback device in scopesonic and play some Windows audio.
    Start with a browser or music player to verify capture.
@@ -86,10 +87,10 @@ You need Python 3.11 or newer with venv support (on Debian, Ubuntu and Kali:
 1. Download or clone this repository to a normal local folder.
 2. In that folder, run **`./scopesonic.sh`** (or `bash scopesonic.sh` if the file isn't
    executable). The first run creates a private Python environment (`.venv`) in the
-   folder, downloads the libraries scopesonic needs, and starts scopesonic. It can sit
-   quietly for up to a minute while it works. After that, the same command starts
-   scopesonic right away. Keep the terminal open while scopesonic runs: closing it
-   closes scopesonic too.
+   folder, downloads the libraries scopesonic needs (about 300 MB), and starts
+   scopesonic. It can take a few minutes on a slow connection, and the folder grows to
+   roughly 800 MB. After that, the same command starts scopesonic right away. Keep the
+   terminal open while scopesonic runs: closing it closes scopesonic too.
 3. Select an output in scopesonic and play some audio. Each output appears as
    "Monitor of ...", and the default one is selected for you.
 

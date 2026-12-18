@@ -25,7 +25,8 @@ if not exist ".venv\Scripts\python.exe" (
 )
 echo.
 title scopesonic setup - Loading... step 2 of 3
-echo [2/3] Downloading and checking libraries...
+echo [2/3] Downloading and checking libraries. This is a few hundred MB and can
+echo       take several minutes on a slow connection...
 echo.
 echo %loading%
 ".venv\Scripts\python.exe" -m pip install -r requirements.txt
