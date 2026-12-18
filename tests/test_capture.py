@@ -1,4 +1,5 @@
 import sys
+import threading
 import types
 import unittest
 from unittest.mock import patch
@@ -13,6 +14,7 @@ from scopesonic.capture import (
     RollingBuffer,
     default_backend,
 )
+from scopesonic.capture.linux import LinuxBackend
 from scopesonic.capture.windows import WindowsBackend
 
 
@@ -207,7 +209,131 @@ class WindowsBackendTests(unittest.TestCase):
         self.assertIsNone(self.backend.api)
 
 
+class FakeMicrophone:
+    def __init__(self, id, name, isloopback=True, channels=2):
+        self.id, self.name, self.isloopback, self.channels = id, name, isloopback, channels
+        self.recorded = []  # (samplerate, channels, blocksize) of each recorder opened
+        self.fail_after = None  # Raise on this many-th read, to simulate a dying stream.
+        self.exited = threading.Event()
+
+    def recorder(self, samplerate, channels=None, blocksize=None):
+        self.recorded.append((samplerate, channels, blocksize))
+        return FakeRecorder(self)
+
+
+class FakeRecorder:
+    def __init__(self, microphone):
+        self.microphone = microphone
+        self.reads = 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.microphone.exited.set()
+
+    def record(self, numframes):
+        self.reads += 1
+        if self.microphone.fail_after is not None and self.reads > self.microphone.fail_after:
+            raise OSError("server went away")
+        threading.Event().wait(0.002)  # Real reads block until audio arrives.
+        return np.full((numframes, self.microphone.channels), 0.5, dtype=np.float32)
+
+
+class LinuxBackendTests(unittest.TestCase):
+    """Runs the Linux backend against a stand-in for the soundcard library."""
+
+    def setUp(self):
+        self.monitor = FakeMicrophone("sink_a.monitor", "Monitor of Speakers")
+        self.other = FakeMicrophone("sink_b.monitor", "Monitor of HDMI", channels=6)
+        self.input = FakeMicrophone("alsa_input.mic", "Microphone", isloopback=False)
+        self.speaker = types.SimpleNamespace(id="sink_a")
+        self.microphones = [self.monitor, self.other, self.input]
+        self.errors = []
+        module = types.SimpleNamespace(
+            all_microphones=lambda include_loopback: self.microphones,
+            default_speaker=lambda: self.speaker,
+            get_microphone=lambda id, include_loopback: next(
+                m for m in self.microphones if m.id == id))
+        patcher = patch.dict(sys.modules, {"soundcard": module})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.backend = LinuxBackend()
+
+    def test_lists_only_monitors_at_a_fixed_rate(self):
+        self.assertEqual(self.backend.outputs(), [
+            Output("sink_a.monitor", "Monitor of Speakers", 48000, 2),
+            Output("sink_b.monitor", "Monitor of HDMI", 48000, 6)])
+
+    def test_default_output_is_the_monitor_of_the_default_speaker(self):
+        self.assertEqual(self.backend.default_output_id(), "sink_a.monitor")
+
+    def test_default_output_is_none_without_a_matching_monitor(self):
+        self.speaker = types.SimpleNamespace(id="sink_gone")
+        self.assertIsNone(self.backend.default_output_id())
+
+    def test_default_output_is_none_without_any_speaker(self):
+        def no_speaker():
+            raise IndexError("no speakers")
+        sys.modules["soundcard"].default_speaker = no_speaker
+        self.assertIsNone(self.backend.default_output_id())
+
+    def test_stream_delivers_blocks_until_closed(self):
+        got = threading.Event()
+        blocks = []
+
+        def on_block(block):
+            blocks.append(block)
+            got.set()
+
+        stream = self.backend.open(self.backend.outputs()[0], on_block, self.fail)
+        self.assertTrue(got.wait(2))
+        stream.close()
+        self.assertTrue(self.monitor.exited.is_set())
+        self.assertFalse(stream.thread.is_alive())
+        self.assertEqual(blocks[0].shape, (512, 2))
+        self.assertEqual(blocks[0].dtype, np.float32)
+        self.assertEqual(self.monitor.recorded, [(48000, 2, 512)])
+        self.assertEqual(self.errors, [])
+
+    def test_a_dying_stream_reports_its_error(self):
+        self.monitor.fail_after = 3
+        failed = threading.Event()
+        stream = self.backend.open(self.backend.outputs()[0], lambda block: None,
+                                   lambda message: (self.errors.append(message), failed.set()))
+        self.assertTrue(failed.wait(2))
+        stream.close()
+        self.assertEqual(self.errors, ["server went away"])
+
+    def fail(self, message):
+        self.errors.append(message)
+
+
+class LinuxBackendUnavailableTests(unittest.TestCase):
+    def test_missing_library_is_reported_as_unavailable(self):
+        with patch.dict(sys.modules, {"soundcard": None}):  # None makes the import fail.
+            with self.assertRaisesRegex(BackendUnavailable, "soundcard"):
+                LinuxBackend()
+
+    def test_library_that_cannot_load_libpulse_is_reported_as_unavailable(self):
+        real_import = __import__
+
+        def failing_import(name, *args, **kwargs):
+            if name == "soundcard":
+                raise OSError("libpulse.so.0: cannot open shared object file")
+            return real_import(name, *args, **kwargs)
+
+        with patch("builtins.__import__", failing_import):
+            with self.assertRaisesRegex(BackendUnavailable, "libpulse"):
+                LinuxBackend()
+
+
 class DefaultBackendTests(unittest.TestCase):
+    def test_linux_gets_the_linux_backend(self):
+        module = types.SimpleNamespace()
+        with patch.object(sys, "platform", "linux"), patch.dict(sys.modules, {"soundcard": module}):
+            self.assertIsInstance(default_backend(), LinuxBackend)
+
     def test_unsupported_platform_says_so(self):
         with patch.object(sys, "platform", "plan9"):
             with self.assertRaisesRegex(BackendUnavailable, "plan9"):
