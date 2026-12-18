@@ -4,6 +4,12 @@ Product naming lives here so a rename only needs to touch one place in the code.
 The official name is all lowercase: scopesonic.
 """
 
+# pyqtgraph must be imported before anything imports numpy. With numpy first, Qt crashed
+# (segfault) in the tests on Python 3.14 with PySide6 6.12.1 and numpy 2.5.5. The app
+# already imports pyqtgraph first; this keeps that true for test discovery, which imports
+# this package before anything else. Importing only PySide6's QtCore here wasn't enough.
+import pyqtgraph  # noqa: F401
+
 __version__ = "3.5.0"
 
 APP_NAME = "scopesonic"
