@@ -23,7 +23,8 @@ scopesonic draws the audio your Windows PC is playing as a live oscilloscope. It
 
 ## Good to know
 
-scopesonic shows the Windows mix for one playback device. Audio sent straight to an ASIO driver, as many DAWs do, can bypass that mix and won't appear.
+scopesonic shows the Windows mix for one playback device. Audio sent straight to an ASIO driver, as many DAWs do, can bypass that mix and won't appear. On Linux it shows what one output is playing,
+through PipeWire or PulseAudio.
 
 ## What's next
 
@@ -69,6 +70,44 @@ to `C:\path\to\scopesonic-portable`, instead. Substitute your actual folder path
 Closing scopesonic, or choosing Quit from the tray, ends the program. Hiding it to the
 tray stops rendering and stats updates until you show it again, but audio capture keeps
 running so the trace is current as soon as it reappears.
+
+## Run on Linux
+
+scopesonic is portable on Linux too: everything it needs stays in its own folder. It
+listens to what an output is playing through PipeWire or PulseAudio, which most current
+desktops use. So far it has only been tried on Kali Linux with PipeWire. Audio capture
+works there, but the window has only been checked in an offscreen test, not on a real
+desktop. How it behaves on desktops (the tray icon, stay on top, and window positions
+under Wayland) hasn't been tested yet, and reports are very welcome.
+
+You need Python 3.11 or newer with venv support (on Debian, Ubuntu and Kali:
+`sudo apt install python3-venv`), and internet access for the first run.
+
+1. Download or clone this repository to a normal local folder.
+2. In that folder, run **`./scopesonic.sh`** (or `bash scopesonic.sh` if the file isn't
+   executable). The first run creates a private Python environment (`.venv`) in the
+   folder, downloads the libraries scopesonic needs, and starts scopesonic. It can sit
+   quietly for up to a minute while it works. After that, the same command starts
+   scopesonic right away. Keep the terminal open while scopesonic runs: closing it
+   closes scopesonic too.
+3. Select an output in scopesonic and play some audio. Each output appears as
+   "Monitor of ...", and the default one is selected for you.
+
+## Updating and removing scopesonic
+
+**Updating:** put the new version in a folder and run its setup again:
+`1 - Setup (run first).bat` on Windows, or `./scopesonic.sh` on Linux (it fetches new or
+changed libraries by itself). Your settings carry over, because they're stored outside the
+folder and shared by every copy and version. Once the new one works, delete the old folder.
+
+**Removing:** quit scopesonic and delete its folder. That removes the program and its
+private Python environment. Two things stay behind:
+
+- Your saved settings (colors, size, position and so on). They're small and harmless. To
+  forget them too, on Windows run `reg delete HKCU\Software\scopesonic /f` in a Command
+  Prompt, or on Linux run `rm -r ~/.config/scopesonic`. Every copy and version shares
+  these settings, so this resets all of them.
+- Python, which you installed yourself. Remove it the usual way if you no longer need it.
 
 ## Running several copies
 
@@ -146,12 +185,14 @@ routed to another device (such as HDMI) is not included.
 - Drag the title strip to move; drag any edge or corner to resize.
 - **Refresh outputs:** retry capture or update the selection. If you plug in a
   new interface and it does not appear, restart scopesonic; PortAudio's device
-  enumeration may remain cached for the lifetime of the process.
+  enumeration may remain cached for the lifetime of the process. This applies to
+  Windows; on Linux the list refreshes live.
 
 The window's position, each mode's size, the selected mode, refresh rate, stay-on-top choice,
 colors, device preference, time zoom, gain, auto gain and channel settings
-are saved when scopesonic closes, under `HKEY_CURRENT_USER\Software\scopesonic`.
-Extra copies save under `instance1`, `instance2` and so on inside that key.
+are saved when scopesonic closes: on Windows under `HKEY_CURRENT_USER\Software\scopesonic`,
+on Linux in `~/.config/scopesonic/scopesonic.conf`.
+Extra copies save under `instance1`, `instance2` and so on inside that key or file.
 
 ## Seeing a couple of cycles
 
@@ -190,7 +231,12 @@ scopesonic/
   __init__.py           version and product name
   app.py                startup and shutdown
   settings.py           where settings are saved, and the move from older names
-  capture.py            WASAPI loopback capture and rolling buffer
+  capture/              audio capture, one backend per platform
+    core.py             Capture, the window's one view of capture
+    backend.py          what a platform backend provides, and picking one
+    buffer.py           the rolling buffer of recent audio
+    windows.py          Windows: WASAPI loopback
+    linux.py            Linux: PipeWire and PulseAudio monitors
   instances.py          slots that let several copies run together
   signal_processing.py  picks the window to display, and the trigger
   system_stats.py       CPU, RAM and network sampling
@@ -218,8 +264,8 @@ python -m venv .venv
 .venv/bin/ruff check .
 ```
 
-The app itself only starts on Windows, but the tests run anywhere, using a fake capture
-source and no display. They can't cover real WASAPI capture, window masking or desktop
+The tests run anywhere, using a fake capture source and no display. They can't cover
+real WASAPI capture, window masking or desktop
 interaction. Check those on Windows: browser playback, silence, switching outputs,
 drag and resize, the circular clip, hiding to the tray, closing (the process should
 leave Task Manager) and running two copies.
