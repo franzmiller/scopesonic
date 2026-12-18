@@ -75,9 +75,9 @@ running so the trace is current as soon as it reappears.
 
 scopesonic is portable on Linux too: everything it needs stays in its own folder. It
 listens to what an output is playing through PipeWire or PulseAudio, which most current
-desktops use. So far it has only been tried on Kali Linux with PipeWire. Audio capture
-works there, but the window has only been checked in an offscreen test, not on a real
-desktop. How it behaves on desktops (the tray icon, stay on top, and window positions
+desktops use. So far it has only been tried on Kali Linux with PipeWire, running in a
+virtual machine. Audio capture works there, but the window has only been checked in an
+offscreen test, not on a real desktop. How it behaves on desktops (the tray icon, stay on top, and window positions
 under Wayland) hasn't been tested yet, and reports are very welcome.
 
 You need Python 3.11 or newer with venv support (on Debian, Ubuntu and Kali:
