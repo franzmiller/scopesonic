@@ -61,8 +61,8 @@ rechecks the libraries and shows diagnostic output.
 
 scopesonic uses a tool-window style, so it has no normal Windows taskbar button
 or Alt+Tab entry. A **system-tray icon** (possibly in the tray's hidden-icons
-arrow) provides Show scope, Hide scope, and Quit. Double-click the tray icon to
-bring the scope forward. The title-strip minimize button hides to the tray;
+arrow) provides Show scope, Hide scope, and Quit. Left-click the tray icon to show or
+hide the scope. The title-strip minimize button hides to the tray;
 the close button exits. Microsoft is phasing out VBScript, so if the launcher stops
 working or VBScript is turned off, make a shortcut targeting
 `"C:\path\to\scopesonic-portable\.venv\Scripts\pythonw.exe" -m scopesonic`, with **Start in** set
@@ -78,8 +78,9 @@ scopesonic is portable on Linux too: everything it needs stays in its own folder
 listens to what an output is playing through PipeWire or PulseAudio, which most current
 desktops use. So far it has only been tried on Kali Linux with PipeWire, running in a
 virtual machine. Audio capture works there, but the window has only been checked in an
-offscreen test, not on a real desktop. How it behaves on desktops (the tray icon, stay on top, and window positions
-under Wayland) hasn't been tested yet, and reports are very welcome.
+offscreen test, not on a real desktop. How it behaves on desktops (the tray icon, stay on
+top, and window positions under Wayland) hasn't been tested yet, and reports are very
+welcome.
 
 You need Python 3.11 or newer with venv support (on Debian, Ubuntu and Kali:
 `sudo apt install python3-venv`), and internet access for the first run.

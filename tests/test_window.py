@@ -378,6 +378,71 @@ class AxisTests(WindowTestCase):
         self.assertAlmostEqual(float(np.max(np.abs(widget.round_view.values))), 4.0, places=1)
 
 
+class TrayClickTests(WindowTestCase):
+    Reason = QtWidgets.QSystemTrayIcon.ActivationReason
+
+    def setUp(self):
+        super().setUp()
+        self.now = 1000.0
+        patcher = patch("scopesonic.ui.main_window.time.monotonic", lambda: self.now)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.gap = QtWidgets.QApplication.doubleClickInterval() / 1000 + 0.1
+
+    def make_tray_window(self):
+        widget = self.make_window()
+        # Offscreen has no system tray, so pretend there is one: hiding then really hides.
+        patcher = patch.object(widget.tray, "isVisible", return_value=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return widget
+
+    def click(self, widget, reason=None):
+        widget.tray_activated(reason or self.Reason.Trigger)
+
+    def test_left_click_hides_a_shown_scope_and_shows_a_hidden_one(self):
+        widget = self.make_tray_window()
+        self.assertTrue(widget.isVisible())
+        self.click(widget)
+        self.assertFalse(widget.isVisible())
+        self.now += self.gap
+        self.click(widget)
+        self.assertTrue(widget.isVisible())
+
+    def test_left_click_restores_a_minimized_scope(self):
+        widget = self.make_window()  # No tray, so hiding minimizes instead.
+        widget.hide_to_tray()
+        self.assertTrue(widget.isMinimized())
+        self.click(widget)
+        self.assertFalse(widget.isMinimized())
+        self.assertTrue(widget.isVisible())
+
+    def test_a_double_click_toggles_only_once(self):
+        widget = self.make_tray_window()
+        # Windows can report a double-click as click, double-click, click.
+        self.click(widget)
+        self.now += 0.1
+        self.click(widget, self.Reason.DoubleClick)
+        self.now += 0.1
+        self.click(widget)
+        self.assertFalse(widget.isVisible())
+        # The same sequence from the hidden state shows it, and it stays shown.
+        self.now += self.gap
+        self.click(widget)
+        self.now += 0.1
+        self.click(widget, self.Reason.DoubleClick)
+        self.now += 0.1
+        self.click(widget)
+        self.assertTrue(widget.isVisible())
+
+    def test_other_clicks_do_nothing(self):
+        widget = self.make_tray_window()
+        for reason in (self.Reason.Context, self.Reason.MiddleClick, self.Reason.DoubleClick):
+            self.now += self.gap
+            self.click(widget, reason)
+            self.assertTrue(widget.isVisible(), reason)
+
+
 class MonoCapture(FakeCapture):
     channels = 1
 

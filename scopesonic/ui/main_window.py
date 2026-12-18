@@ -199,7 +199,8 @@ class ScopeWindow(QtWidgets.QWidget):
         self.tray = QtWidgets.QSystemTrayIcon(self)
         icon = self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_ComputerIcon)
         self.tray.setIcon(icon)
-        self.tray.setToolTip(f"{self.title} — double-click to show")
+        self.tray.setToolTip(f"{self.title} — click to show or hide")
+        self.tray_toggled_at = float("-inf")
         menu = QtWidgets.QMenu(self)
         menu.addAction("Show scope").triggered.connect(self.show_from_tray)
         menu.addAction("Hide scope").triggered.connect(self.hide_to_tray)
@@ -448,7 +449,19 @@ class ScopeWindow(QtWidgets.QWidget):
         self.activateWindow()
 
     def tray_activated(self, reason):
-        if reason == QtWidgets.QSystemTrayIcon.ActivationReason.DoubleClick:
+        """A left-click toggles the scope between shown and hidden."""
+        if reason != QtWidgets.QSystemTrayIcon.ActivationReason.Trigger:
+            return
+        # Windows can report a double-click as click, double-click, click, which would
+        # toggle twice and undo itself. So a click that follows a toggle within the
+        # system's double-click time is part of the same gesture and is ignored.
+        now = time.monotonic()
+        if now - self.tray_toggled_at < QtWidgets.QApplication.doubleClickInterval() / 1000:
+            return
+        self.tray_toggled_at = now
+        if self.isVisible() and not self.isMinimized():
+            self.hide_to_tray()
+        else:
             self.show_from_tray()
 
     # Qt events -------------------------------------------------------------------------
