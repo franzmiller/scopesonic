@@ -32,6 +32,32 @@ class WindowTestCase(unittest.TestCase):
         return window
 
 
+class TranslucentWindowTests(WindowTestCase):
+    """Linux asks for an alpha channel so Marco draws no square shadow around Circular."""
+
+    TRANSLUCENT = QtCore.Qt.WidgetAttribute.WA_TranslucentBackground
+
+    def make_with(self, translucent):
+        with patch.object(ScopeWindow, "translucent_window", translucent):
+            return self.make_window(show=False)
+
+    def test_translucent_only_where_the_platform_asks_for_it(self):
+        self.assertTrue(self.make_with(True).testAttribute(self.TRANSLUCENT))
+        self.assertFalse(self.make_with(False).testAttribute(self.TRANSLUCENT))
+
+    def test_translucent_window_still_paints_its_whole_background_outside_circular(self):
+        widget = self.make_with(True)
+        widget.show()
+        for name in ("Studio", "Compact"):
+            widget.controls.mode.setCurrentText(name)
+            self.app.processEvents()
+            image = widget.grab().toImage()
+            last_x, last_y = image.width() - 1, image.height() - 1
+            for x, y in ((0, 0), (last_x, 0), (0, last_y), (last_x, last_y),
+                         (last_x // 2, 4)):
+                self.assertEqual(image.pixelColor(x, y).alpha(), 255, (name, x, y))
+
+
 class ModeAndSettingsTests(WindowTestCase):
     def test_modes_live_rate_freeze_and_settings(self):
         widget = self.make_window()

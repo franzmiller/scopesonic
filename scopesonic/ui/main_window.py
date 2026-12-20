@@ -1,5 +1,6 @@
 """The widget's window: connects capture, controls and the scope faces."""
 import math
+import sys
 import time
 
 import numpy as np
@@ -48,6 +49,10 @@ STYLE_SHEET = """
 
 class ScopeWindow(QtWidgets.QWidget):
     closed = QtCore.Signal()
+    # Compositing Linux window managers (Marco, for one) draw a drop shadow around a shaped
+    # window's whole rectangle, which shows as dark corners around Circular. They don't
+    # shadow a window with an alpha channel, so Linux asks for one. Windows is left alone.
+    translucent_window = sys.platform.startswith("linux")
 
     def __init__(self, capture, settings, slot=0):
         super().__init__()
@@ -84,6 +89,8 @@ class ScopeWindow(QtWidgets.QWidget):
         self.setWindowFlags(QtCore.Qt.WindowType.FramelessWindowHint |
                             QtCore.Qt.WindowType.Tool |
                             QtCore.Qt.WindowType.WindowStaysOnTopHint)
+        if self.translucent_window:
+            self.setAttribute(QtCore.Qt.WidgetAttribute.WA_TranslucentBackground)
         self.resize(740, 340)
         self.setStyleSheet(STYLE_SHEET)
 
@@ -465,6 +472,16 @@ class ScopeWindow(QtWidgets.QWidget):
             self.show_from_tray()
 
     # Qt events -------------------------------------------------------------------------
+
+    def paintEvent(self, event):
+        """A translucent window doesn't fill itself, so paint the style sheet's color."""
+        if not self.testAttribute(QtCore.Qt.WidgetAttribute.WA_TranslucentBackground):
+            return
+        option = QtWidgets.QStyleOption()
+        option.initFrom(self)
+        painter = QtGui.QPainter(self)
+        self.style().drawPrimitive(QtWidgets.QStyle.PrimitiveElement.PE_Widget, option,
+                                   painter, self)
 
     def showEvent(self, event):
         super().showEvent(event)
