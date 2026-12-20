@@ -10,7 +10,7 @@ The official name is all lowercase: scopesonic.
 # this package before anything else. Importing only PySide6's QtCore here wasn't enough.
 import pyqtgraph  # noqa: F401
 
-__version__ = "3.5.0"
+__version__ = "3.6.0"
 
 APP_NAME = "scopesonic"
 # QSettings identity. Changing these orphans users' saved settings unless they are

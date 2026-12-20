@@ -26,7 +26,7 @@ if [ ! -x "$venv/bin/python" ]; then
 fi
 
 if [ "$(cat "$stamp" 2>/dev/null || true)" != "$wanted" ]; then
-    echo "[2/2] Downloading libraries: about 300 MB, and about 800 MB on disk. This needs internet"
+    echo "[2/2] Downloading libraries: about 100 MB, and about 350 MB on disk. This needs internet"
     echo "      and can take several minutes on a slow connection ..."
     "$venv/bin/python" -m pip install -r requirements.txt ||
         fail "the libraries could not be installed. See the error above."

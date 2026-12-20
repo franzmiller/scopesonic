@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scopesonic"
-description = "A live, always-on-top oscilloscope for your Windows audio"
+description = "A live, always-on-top oscilloscope for your computer's audio, on Windows and Linux"
 readme = "README.md"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]

@@ -40,9 +40,8 @@ its window open. What's left:
 
 | ID | Type | Summary | Status |
 |---|---|---|---|
-| 7 | Feature | More themes: white on dark blue or black, purple on black, yellow on dark, green on dark purple or pink | Idea |
+| 7 | Feature | A white-on-dark theme (white or light gray traces on dark blue or black); the other planned themes were added in 3.6.0 | Idea |
 | 8 | Feature | Save custom colors as a custom theme | Idea |
-| 9 | Change | Left-clicking the tray icon toggles show and hide (built; needs testing on Windows, where a double-click must not toggle twice) | Testing |
 | 10 | Change | Refactor the controls into a module that other modes can toggle | Idea |
 | 11 | Change | Rename Compact to Boxed, make its S/M/L sizes 50% larger, and allow stretching as in Studio | Idea |
 | 12 | Feature | XYZ oscilloscope mode | Idea |

@@ -4,7 +4,7 @@
   <img src="docs/demo.png" alt="scopesonic's circular mode showing a live waveform" width="300">
 </p>
 
-scopesonic draws the audio your Windows PC is playing as a live oscilloscope. It's built to stay on top while you work in other software, so your sound is always in view: tuck a glowing circular scope into a corner of the screen, or open the full view to inspect a waveform with labeled axes.
+scopesonic draws the audio your computer is playing as a live oscilloscope, on Windows and on Linux. It's built to stay on top while you work in other software, so your sound is always in view: tuck a glowing circular scope into a corner of the screen, or open the full view to inspect a waveform with labeled axes.
 
 ## Three ways to watch
 
@@ -81,8 +81,9 @@ running so the trace is current as soon as it reappears.
 
 scopesonic is portable on Linux too: everything it needs stays in its own folder. It
 listens to what an output is playing through PipeWire or PulseAudio, which most current
-desktops use. Linux support is new and still being tested, so how the window behaves on
-different desktops isn't known yet. Reports are very welcome.
+desktops use. Linux support is new. It has been tested on Fedora 45 with the MATE desktop
+(X11) and in a nested Wayland session, but not yet on other distributions or on GNOME or
+KDE, so how the window behaves there isn't known yet. Reports are very welcome.
 
 On Linux, Studio is a normal desktop window: your desktop draws its title bar and borders,
 you move and resize it as usual, and it has a taskbar and Alt+Tab entry. Minimize goes to
@@ -105,9 +106,9 @@ for the first run.
 1. Download or clone this repository to a normal local folder.
 2. In that folder, run **`./scopesonic.sh`** (or `bash scopesonic.sh` if the file isn't
    executable). The first run creates a private Python environment (`.venv-linux`) in the
-   folder, downloads the libraries scopesonic needs (about 300 MB), and starts
+   folder, downloads the libraries scopesonic needs (about 100 MB), and starts
    scopesonic. It can take a few minutes on a slow connection, and the folder grows to
-   roughly 800 MB. After that, the same command starts scopesonic right away. Keep the
+   roughly 350 MB. After that, the same command starts scopesonic right away. Keep the
    terminal open while scopesonic runs: closing it closes scopesonic too.
 3. Select an output in scopesonic and play some audio. Each output appears as
    "Monitor of ...", and the default one is selected for you.

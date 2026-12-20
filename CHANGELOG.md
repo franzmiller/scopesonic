@@ -1,5 +1,38 @@
 # Changelog
 
+## 3.6.0
+
+### Added
+- **Linux.** scopesonic now runs on Linux, showing what one output is playing through
+  PipeWire or PulseAudio. Run `./scopesonic.sh`: the first run sets up a private Python
+  environment (`.venv-linux`) in the folder and downloads the libraries, about 100 MB.
+  On Linux, Studio is an ordinary desktop window, with your desktop's title bar and
+  borders and a taskbar and Alt+Tab entry. Compact and Circular stay frameless and are
+  moved by the window system, so they also work under Wayland. This is new and has been
+  tested on Fedora 45 (MATE, X11) and in a nested Wayland session; reports from other
+  distributions and desktops are welcome.
+- Ten new color themes: Night Owl, Cobalt2, Paris, Vaporwave Sunset, Molokai, Omni,
+  Emerald Synth, Dracula, Nord and Mezcal, using colors from the Gogh collection of
+  terminal color schemes. There are now fifteen.
+- The circular face's outline can have its own color. Four of the new themes use one, and
+  the color dialog has a **Circle outline** button with a "matches the left trace" box.
+- An app icon: a circular scope with one blue sine trace, for the window, the dialogs and
+  the tray. `docs/icons` has `scopesonic.ico` and a PNG for desktop shortcuts.
+- Left-clicking the tray icon shows or hides the scope.
+
+### Changed
+- Auto gain moves in round steps (0.5x, 1x, 2x, 5x, 10x, 20x) instead of continuously, so
+  the amplitude axis labels change only occasionally and land on round numbers. Louder
+  audio steps down at once; quieter audio steps up after it has stayed quiet for a moment.
+  The axis is titled "Amp (FS, auto)" while Auto is on, and the Auto tooltip explains it.
+- The Windows setup and launch files are renamed `1 - Windows setup (run first).bat` and
+  `2 - Windows launch scopesonic.vbs`. Recreate any desktop shortcut to the old launcher.
+- Studio opens with the same 9 pixel inner margin as after a mode change (it was 11).
+
+### Fixed
+- Circular no longer shows dark square corners on Linux window managers that draw a
+  shadow around a shaped window, or under Wayland.
+
 ## 3.5.0
 
 ### Added
