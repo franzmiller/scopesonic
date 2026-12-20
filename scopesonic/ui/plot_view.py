@@ -68,10 +68,14 @@ class PlotView(pg.PlotWidget):
     def _label_axes(self):
         # The title must fit the short Studio plot, so Amplitude is shortened when auto.
         auto = self.auto_scaled
-        self.setLabel("bottom", ("Left (FS, auto)" if auto else "Left (FS)") if self.xy
-                      else "Time (ms)")
-        self.setLabel("left", ("Right (FS, auto)" if auto else "Right (FS)") if self.xy
-                      else ("Amp (FS, auto)" if auto else "Amplitude (FS)"))
+        self._set_title("bottom", ("Left (FS, auto)" if auto else "Left (FS)") if self.xy
+                        else "Time (ms)")
+        self._set_title("left", ("Right (FS, auto)" if auto else "Right (FS)") if self.xy
+                        else ("Amp (FS, auto)" if auto else "Amplitude (FS)"))
+
+    def _set_title(self, axis, text):
+        # Not PlotItem.setLabel: it also shows the axis, which Compact keeps hidden.
+        self.getPlotItem().getAxis(axis).setLabel(text)
 
     def set_theme(self, theme, trace_colors):
         self.setBackground(theme.background)

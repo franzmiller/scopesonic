@@ -98,6 +98,50 @@ class TranslucentWindowTests(WindowTestCase):
                 self.assertEqual(image.pixelColor(x, y).alpha(), 255, (name, x, y))
 
 
+class AxesStayHiddenTests(WindowTestCase):
+    """Compact has no axes; changing the axis titles (channel, Auto) must not bring them back."""
+
+    def axes_visible(self, widget):
+        item = widget.plot_view.getPlotItem()
+        return {name: item.getAxis(name).isVisible() for name in ("left", "bottom")}
+
+    def test_compact_keeps_its_axes_hidden_through_channel_and_auto_changes(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Compact")
+        self.assertEqual(self.axes_visible(widget), {"left": False, "bottom": False})
+        controls = widget.controls
+        for change in (lambda: controls.channel.setCurrentText("XY"),
+                       lambda: controls.channel.setCurrentText("Left"),
+                       lambda: controls.channel.setCurrentText("Stereo"),
+                       lambda: controls.auto_gain.setChecked(False),
+                       lambda: controls.auto_gain.setChecked(True),
+                       lambda: controls.channel.setCurrentText("XY"),
+                       lambda: controls.auto_gain.setChecked(False)):
+            change()
+            self.assertEqual(self.axes_visible(widget), {"left": False, "bottom": False})
+
+    def test_studio_keeps_its_axes_and_gets_the_new_titles(self):
+        widget = self.make_window()
+        controls = widget.controls
+        for change in (lambda: controls.channel.setCurrentText("XY"),
+                       lambda: controls.auto_gain.setChecked(False),
+                       lambda: controls.channel.setCurrentText("Stereo")):
+            change()
+            self.assertEqual(self.axes_visible(widget), {"left": True, "bottom": True})
+
+    def test_axes_hidden_in_compact_come_back_in_studio_with_current_titles(self):
+        widget = self.make_window()
+        controls = widget.controls
+        controls.mode.setCurrentText("Compact")
+        controls.channel.setCurrentText("XY")
+        controls.auto_gain.setChecked(False)
+        controls.mode.setCurrentText("Studio")
+        self.assertEqual(self.axes_visible(widget), {"left": True, "bottom": True})
+        item = widget.plot_view.getPlotItem()
+        self.assertIn("Right (FS)", item.getAxis("left").labelString())
+        self.assertIn("Left (FS)", item.getAxis("bottom").labelString())
+
+
 class AutoAxisTitleTests(WindowTestCase):
     """The amplitude axis says so when Auto gain is what sets its range."""
 

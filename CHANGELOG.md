@@ -32,6 +32,8 @@
 ### Fixed
 - Circular no longer shows dark square corners on Linux window managers that draw a
   shadow around a shaped window, or under Wayland.
+- Changing the channel in Compact, for example to XY, or turning Auto gain on or off, no
+  longer brings back the axis labels that only Studio has.
 
 ## 3.5.0
 
