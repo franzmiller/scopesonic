@@ -14,6 +14,7 @@ from .color_dialog import ColorDialog, open_in_front
 from .controls import (CHANNEL_XY, MODE_CIRCULAR, MODE_COMPACT, MODE_STUDIO, MODES,
                        ControlsPanel)
 from .gestures import FaceGestures
+from .icon import app_icon
 from .plot_view import PlotView
 from .round_view import RoundView
 
@@ -63,6 +64,7 @@ class ScopeWindow(QtWidgets.QWidget):
         self.custom_theme = self._load_custom_theme(settings)
 
         self.setWindowTitle(self.title)
+        self.setWindowIcon(app_icon())
         self.chrome = default_chrome(self)
         saved_mode = settings.value("mode", MODE_STUDIO)
         self.setWindowFlags(self.chrome.window_flags(saved_mode if saved_mode in MODES
@@ -198,8 +200,7 @@ class ScopeWindow(QtWidgets.QWidget):
 
     def _build_tray(self):
         self.tray = QtWidgets.QSystemTrayIcon(self)
-        icon = self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_ComputerIcon)
-        self.tray.setIcon(icon)
+        self.tray.setIcon(self.windowIcon())
         self.tray.setToolTip(f"{self.title} — click to show or hide")
         self.tray_toggled_at = float("-inf")
         menu = QtWidgets.QMenu(self)

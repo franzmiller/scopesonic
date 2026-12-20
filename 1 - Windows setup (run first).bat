@@ -4,7 +4,7 @@ pushd "%~dp0"
 title scopesonic setup
 echo Setting up scopesonic in this folder, then starting it.
 echo You only need to run this once. After that, start scopesonic with
-echo "2 - Launch scopesonic.vbs".
+echo "2 - Windows launch scopesonic.vbs".
 echo Nothing is installed outside this folder.
 echo (Run this again after updating scopesonic, or if it won't start.)
 echo.

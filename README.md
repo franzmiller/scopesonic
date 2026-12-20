@@ -44,8 +44,8 @@ by its Python and Qt versions.
    `scopesonic-portable` makes it clear that the folder is the app.
 2. Install **64-bit Python 3.14** (the regular build, not free-threaded) from
    python.org, including the Python launcher. To use another version (3.11 or later),
-   change `py -3.14` in `1 - Setup (run first).bat`.
-3. Double-click **`1 - Setup (run first).bat`**. You only need to do this once. It
+   change `py -3.14` in `1 - Windows setup (run first).bat`.
+3. Double-click **`1 - Windows setup (run first).bat`**. You only need to do this once. It
    creates a private Python environment (`.venv`) in the folder, downloads the libraries
    scopesonic needs, and starts scopesonic. Internet access is needed for this step.
    The first run downloads a few hundred MB of libraries and can sit quietly for a few
@@ -54,9 +54,9 @@ by its Python and Qt versions.
 4. Select your playback device in scopesonic and play some Windows audio.
    Start with a browser or music player to verify capture.
 
-After that, start scopesonic with **`2 - Launch scopesonic.vbs`**. It opens scopesonic
+After that, start scopesonic with **`2 - Windows launch scopesonic.vbs`**. It opens scopesonic
 without a console window, and you can make a desktop shortcut to it. Run
-`1 - Setup (run first).bat` again after updating scopesonic, or if it won't start: it
+`1 - Windows setup (run first).bat` again after updating scopesonic, or if it won't start: it
 rechecks the libraries and shows diagnostic output.
 
 scopesonic uses a tool-window style, so it has no normal Windows taskbar button
@@ -67,6 +67,11 @@ the close button exits. Microsoft is phasing out VBScript, so if the launcher st
 working or VBScript is turned off, make a shortcut targeting
 `"C:\path\to\scopesonic-portable\.venv\Scripts\pythonw.exe" -m scopesonic`, with **Start in** set
 to `C:\path\to\scopesonic-portable`, instead. Substitute your actual folder paths.
+
+The icon (a circular scope with one blue sine trace) is drawn by the program itself. For a
+desktop shortcut, right-click the shortcut, choose **Properties**, then **Change Icon**, and
+pick `docs\icons\scopesonic.ico`. To regenerate the icon files, run
+`.venv\Scripts\python.exe -m scopesonic.ui.icon docs\icons`.
 
 Closing scopesonic, or choosing Quit from the tray, ends the program. Hiding it to the
 tray stops rendering and stats updates until you show it again, but audio capture keeps
@@ -110,7 +115,7 @@ for the first run.
 ## Updating and removing scopesonic
 
 **Updating:** put the new version in a folder and run its setup again:
-`1 - Setup (run first).bat` on Windows, or `./scopesonic.sh` on Linux (it fetches new or
+`1 - Windows setup (run first).bat` on Windows, or `./scopesonic.sh` on Linux (it fetches new or
 changed libraries by itself). Your settings carry over, because they're stored outside the
 folder and shared by every copy and version. Once the new one works, delete the old folder.
 
@@ -267,6 +272,7 @@ scopesonic/
     round_view.py       circular face
     chrome.py           the window frame: flags, moving and resizing (frameless or native)
     gestures.py         wheel zoom on the faces, and hands drag and resize to the chrome
+    icon.py             the app icon, drawn in code (also writes the .ico and .png files)
     color_dialog.py     custom color editor
 tests/                  run offscreen with synthetic audio
 ```

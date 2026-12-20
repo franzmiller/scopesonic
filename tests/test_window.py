@@ -18,6 +18,7 @@ from scopesonic.ui.chrome import (
     default_chrome,
 )
 from scopesonic.ui.color_dialog import ColorDialog
+from scopesonic.ui.icon import SIZES
 from scopesonic.ui.main_window import ScopeWindow
 from scopesonic.ui.round_view import RoundView
 from tests.fakes import FakeCapture
@@ -42,9 +43,19 @@ class WindowTestCase(unittest.TestCase):
         self.settings = QtCore.QSettings(directory.name + "/settings.ini",
                                          QtCore.QSettings.Format.IniFormat)
 
+    def dispose(self, window):
+        """Close a window and delete it now, rather than whenever it is garbage collected.
+
+        A closed window still has queued events (pyqtgraph's graphics scene posts some),
+        and deleting it later, in the middle of another test's processEvents(), can crash.
+        """
+        window.close()
+        window.deleteLater()
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
+
     def make_window(self, slot=0, show=True):
         window = ScopeWindow(FakeCapture(), self.settings, slot)
-        self.addCleanup(window.close)
+        self.addCleanup(self.dispose, window)
         if show:
             window.show()
         return window
@@ -654,7 +665,7 @@ class QuietCapture(FakeCapture):
 class AutoGainTests(WindowTestCase):
     def quiet_window(self):
         widget = ScopeWindow(QuietCapture(), self.settings, 0)
-        self.addCleanup(widget.close)
+        self.addCleanup(self.dispose, widget)
         widget.show()
         return widget
 
@@ -718,7 +729,7 @@ class AutoGainTests(WindowTestCase):
 class XYTests(WindowTestCase):
     def xy_window(self, capture=None):
         widget = ScopeWindow(capture or FakeCapture(), self.settings, 0)
-        self.addCleanup(widget.close)
+        self.addCleanup(self.dispose, widget)
         widget.show()
         widget.controls.channel.setCurrentText("XY")
         widget.tick()
@@ -1025,6 +1036,14 @@ class ColorDialogOutlineTests(WindowTestCase):
         dialog.accept()
         self.assertEqual(widget.custom_theme.outline, "#00ff00")
         self.assertEqual(widget.round_view.theme.outline_color, "#00ff00")
+
+
+class WindowIconTests(WindowTestCase):
+    def test_the_window_and_the_tray_use_the_app_icon(self):
+        widget = self.make_window(show=False)
+        for icon in (widget.windowIcon(), widget.tray.icon()):
+            self.assertFalse(icon.isNull())
+            self.assertEqual({s.width() for s in icon.availableSizes()}, set(SIZES))
 
 
 class NativeChromeTests(WindowTestCase):

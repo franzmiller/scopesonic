@@ -27,14 +27,14 @@ read.
 
 ### 13. Clearer setup console
 
-Seen on Windows: `1 - Setup (run first).bat` looked stuck and was easy to close too early.
+Seen on Windows: `1 - Windows setup (run first).bat` looked stuck and was easy to close too early.
 Setup now numbers its steps, shows "[ Loading... ]" during slow steps, and says to leave
 its window open. What's left:
 - The console stays open while scopesonic runs, and closing it also closes scopesonic.
   Start the app with `pythonw.exe` instead, so it runs on its own, but first make sure
   startup errors still show somewhere: today they appear in this console.
 - End with a summary (setup finished, start scopesonic with
-  `2 - Launch scopesonic.vbs` from now on) and "Press any key to close this window".
+  `2 - Windows launch scopesonic.vbs` from now on) and "Press any key to close this window".
 
 ## Ideas
 

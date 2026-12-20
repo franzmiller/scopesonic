@@ -8,6 +8,7 @@ from . import APP_NAME
 from .capture import Capture
 from .instances import claim_slot
 from .settings import migrate_legacy_settings, open_settings
+from .ui.icon import app_icon
 from .ui.main_window import ScopeWindow
 
 
@@ -16,6 +17,7 @@ def main():
     # Hiding to the tray must not quit, and Tool windows don't count as "last window"
     # for Qt anyway, so the app quits only through ScopeWindow.closed.
     app.setQuitOnLastWindowClosed(False)
+    app.setWindowIcon(app_icon())  # Also the icon of the dialogs.
     pg.setConfigOptions(antialias=True)
     slot, lock = claim_slot()
     try:
