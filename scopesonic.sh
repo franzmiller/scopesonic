@@ -5,7 +5,7 @@
 set -eu
 cd "$(dirname "$(readlink -f "$0")")"
 
-venv=.venv
+venv=.venv-linux
 stamp="$venv/requirements.sha256"
 wanted="$(sha256sum requirements.txt | cut -d' ' -f1)"
 

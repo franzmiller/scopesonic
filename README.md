@@ -76,18 +76,17 @@ running so the trace is current as soon as it reappears.
 
 scopesonic is portable on Linux too: everything it needs stays in its own folder. It
 listens to what an output is playing through PipeWire or PulseAudio, which most current
-desktops use. So far it has only been tried on Kali Linux with PipeWire, running in a
-virtual machine. Audio capture works there, but the window has only been checked in an
-offscreen test, not on a real desktop. How it behaves on desktops (the tray icon, stay on
-top, and window positions under Wayland) hasn't been tested yet, and reports are very
-welcome.
+desktops use. Linux support is new and still being tested, so how the window behaves on
+different desktops (the tray icon, stay on top, and window positions under Wayland) isn't
+known yet. Reports are very welcome.
 
 You need Python 3.11 or newer with venv support (on Debian, Ubuntu and Kali:
-`sudo apt install python3-venv`), and internet access for the first run.
+`sudo apt install python3-venv`; Fedora includes it with `python3`), and internet access
+for the first run.
 
 1. Download or clone this repository to a normal local folder.
 2. In that folder, run **`./scopesonic.sh`** (or `bash scopesonic.sh` if the file isn't
-   executable). The first run creates a private Python environment (`.venv`) in the
+   executable). The first run creates a private Python environment (`.venv-linux`) in the
    folder, downloads the libraries scopesonic needs (about 300 MB), and starts
    scopesonic. It can take a few minutes on a slow connection, and the folder grows to
    roughly 800 MB. After that, the same command starts scopesonic right away. Keep the
