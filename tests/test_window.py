@@ -10,6 +10,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from scopesonic.themes import Theme
+from scopesonic.ui.chrome import MIN_FACE_HEIGHT, MIN_FACE_WIDTH, FramelessChrome, default_chrome
 from scopesonic.ui.main_window import ScopeWindow
 from tests.fakes import FakeCapture
 
@@ -39,7 +40,7 @@ class TranslucentWindowTests(WindowTestCase):
     TRANSLUCENT = QtCore.Qt.WidgetAttribute.WA_TranslucentBackground
 
     def make_with(self, translucent):
-        with patch.object(ScopeWindow, "translucent_window", translucent):
+        with patch.object(FramelessChrome, "translucent", translucent):
             return self.make_window(show=False)
 
     def test_translucent_only_where_the_platform_asks_for_it(self):
@@ -350,7 +351,7 @@ class StudioResizeTests(WindowTestCase):
             widget.mousePressEvent(mouse_event(QtCore.QEvent.Type.MouseButtonPress, corner,
                                                QtCore.Qt.MouseButton.LeftButton))
         resize.assert_called_once_with(self.Edge.RightEdge | self.Edge.BottomEdge)
-        self.assertIsNone(widget.drag_origin)
+        self.assertIsNone(widget.chrome.drag_origin)
 
     def test_title_strip_still_drags_below_the_top_border(self):
         widget = self.make_window()
@@ -359,13 +360,122 @@ class StudioResizeTests(WindowTestCase):
                 QtCore.QEvent.Type.MouseButtonPress, QtCore.QPoint(100, 20),
                 QtCore.Qt.MouseButton.LeftButton))
         resize.assert_not_called()
-        self.assertIsNotNone(widget.drag_origin)
+        self.assertIsNotNone(widget.chrome.drag_origin)
 
     def test_only_studio_has_a_resize_border(self):
         widget = self.make_window()
         for mode in ("Compact", "Circular"):
             widget.controls.mode.setCurrentText(mode)
-            self.assertFalse(widget.resize_edges(QtCore.QPoint(0, 0)), mode)
+            self.assertFalse(widget.chrome.resize_edges(QtCore.QPoint(0, 0)), mode)
+
+
+class ChromeSeamTests(WindowTestCase):
+    def test_the_window_uses_the_default_chrome_and_its_flags(self):
+        widget = self.make_window()
+        self.assertIsInstance(widget.chrome, FramelessChrome)
+        self.assertIs(widget.chrome.window, widget)
+        flags = widget.windowFlags()
+        # Compare the exact window type: Tool's bits overlap every other type's.
+        self.assertEqual(flags & QtCore.Qt.WindowType.WindowType_Mask, QtCore.Qt.WindowType.Tool)
+        self.assertTrue(flags & QtCore.Qt.WindowType.FramelessWindowHint)
+        self.assertTrue(flags & QtCore.Qt.WindowType.WindowStaysOnTopHint)
+
+    def test_the_window_gets_its_chrome_from_default_chrome(self):
+        made = []
+
+        def choose(window):
+            made.append(FramelessChrome(window))
+            return made[-1]
+
+        with patch("scopesonic.ui.main_window.default_chrome", choose):
+            widget = self.make_window(show=False)
+        self.assertEqual(made, [widget.chrome])
+        self.assertIsInstance(default_chrome(widget), FramelessChrome)
+
+
+class FaceDragTests(WindowTestCase):
+    """Compact and Circular are moved and resized by their whole face; Studio is not."""
+
+    LEFT = QtCore.Qt.MouseButton.LeftButton
+    Type = QtCore.QEvent.Type
+
+    def face_of(self, widget):
+        if widget.active_mode == "Circular":
+            return widget.round_view
+        return widget.plot_view.viewport()
+
+    def send(self, widget, kind, global_pos, modifiers=QtCore.Qt.KeyboardModifier.NoModifier):
+        local = QtCore.QPointF(10, 10)
+        point = QtCore.QPointF(global_pos)
+        # A move during a drag reports the held button in `buttons`, which Qt needs to
+        # deliver it to a widget that doesn't track the mouse.
+        button = QtCore.Qt.MouseButton.NoButton if kind == self.Type.MouseMove else self.LEFT
+        released = kind == self.Type.MouseButtonRelease
+        buttons = QtCore.Qt.MouseButton.NoButton if released else self.LEFT
+        event = QtGui.QMouseEvent(kind, local, point, button, buttons, modifiers)
+        QtWidgets.QApplication.sendEvent(self.face_of(widget), event)
+
+    def drag(self, widget, delta, modifiers=QtCore.Qt.KeyboardModifier.NoModifier):
+        start = QtCore.QPoint(300, 300)
+        self.send(widget, self.Type.MouseButtonPress, start, modifiers)
+        self.send(widget, self.Type.MouseMove, start + delta, modifiers)
+        self.send(widget, self.Type.MouseButtonRelease, start + delta, modifiers)
+
+    def test_dragging_a_face_moves_the_window_by_the_same_amount(self):
+        widget = self.make_window()
+        for mode in ("Compact", "Circular"):
+            widget.controls.mode.setCurrentText(mode)
+            before = widget.pos()
+            self.drag(widget, QtCore.QPoint(30, 20))
+            self.assertEqual(widget.pos() - before, QtCore.QPoint(30, 20), mode)
+
+    def test_a_drag_ends_on_release(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Compact")
+        self.drag(widget, QtCore.QPoint(30, 20))
+        before = widget.pos()
+        self.send(widget, self.Type.MouseMove, QtCore.QPoint(500, 500))
+        self.assertEqual(widget.pos(), before)  # Released, so the face no longer follows.
+
+    def test_shift_drag_resizes_compact_freely_and_circular_as_a_square(self):
+        widget = self.make_window()
+        shift = QtCore.Qt.KeyboardModifier.ShiftModifier
+        widget.controls.mode.setCurrentText("Compact")
+        size, pos = widget.size(), widget.pos()
+        self.drag(widget, QtCore.QPoint(40, 25), shift)
+        self.assertEqual(widget.size(), QtCore.QSize(size.width() + 40, size.height() + 25))
+        self.assertEqual(widget.pos(), pos)
+        widget.controls.mode.setCurrentText("Circular")
+        self.drag(widget, QtCore.QPoint(30, 5), shift)
+        self.assertEqual(widget.width(), widget.height())
+
+    def test_shift_drag_never_shrinks_below_the_minimum_face(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Compact")
+        shift = QtCore.Qt.KeyboardModifier.ShiftModifier
+        self.drag(widget, QtCore.QPoint(-5000, -5000), shift)
+        self.assertEqual(widget.size(), QtCore.QSize(MIN_FACE_WIDTH, MIN_FACE_HEIGHT))
+
+    def test_studio_faces_do_not_move_the_window(self):
+        widget = self.make_window()
+        before = widget.pos()
+        self.drag(widget, QtCore.QPoint(30, 20))
+        self.assertEqual(widget.pos(), before)
+
+    def test_the_wheel_zooms_in_every_mode(self):
+        widget = self.make_window()
+        zoom = widget.controls.zoom
+        for mode in ("Studio", "Compact", "Circular"):
+            widget.controls.mode.setCurrentText(mode)
+            zoom.setValue(20)
+            for delta, expected in ((120, 16), (-120, 20)):
+                event = QtGui.QWheelEvent(
+                    QtCore.QPointF(10, 10), QtCore.QPointF(10, 10), QtCore.QPoint(),
+                    QtCore.QPoint(0, delta), QtCore.Qt.MouseButton.NoButton,
+                    QtCore.Qt.KeyboardModifier.NoModifier, QtCore.Qt.ScrollPhase.NoScrollPhase,
+                    False)
+                QtWidgets.QApplication.sendEvent(self.face_of(widget), event)
+                self.assertAlmostEqual(zoom.value(), expected, msg=(mode, delta))
 
 
 class ChannelColorTests(WindowTestCase):

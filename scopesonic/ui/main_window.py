@@ -1,6 +1,5 @@
 """The widget's window: connects capture, controls and the scope faces."""
 import math
-import sys
 import time
 
 import numpy as np
@@ -10,33 +9,17 @@ from .. import APP_NAME
 from ..signal_processing import AutoGain, channel_peak, snapshot, xy_snapshot
 from ..system_stats import SystemStats
 from ..themes import CUSTOM_THEME, DEFAULT_THEME, PRESETS, Theme
+from .chrome import MIN_FACE_HEIGHT, MIN_FACE_WIDTH, default_chrome
 from .color_dialog import ColorDialog, open_in_front
 from .controls import (CHANNEL_XY, MODE_CIRCULAR, MODE_COMPACT, MODE_STUDIO, MODES,
                        ControlsPanel)
-from .gestures import MIN_FACE_HEIGHT, MIN_FACE_WIDTH, FaceGestures
+from .gestures import FaceGestures
 from .plot_view import PlotView
 from .round_view import RoundView
 
 STATS_INTERVAL_MS = 2000
-TITLE_STRIP_HEIGHT = 48
 # Compact and Circular's shared width before either has been sized: Medium.
 DEFAULT_FACE_WIDTH = 280
-# Studio's resize border, inside its 9 px layout margin, and how far from a corner the
-# border still grabs that corner.
-RESIZE_BORDER = 6
-RESIZE_CORNER = 16
-_EDGE = QtCore.Qt.Edge
-_CURSOR = QtCore.Qt.CursorShape
-RESIZE_CURSORS = {
-    _EDGE.LeftEdge.value: _CURSOR.SizeHorCursor,
-    _EDGE.RightEdge.value: _CURSOR.SizeHorCursor,
-    _EDGE.TopEdge.value: _CURSOR.SizeVerCursor,
-    _EDGE.BottomEdge.value: _CURSOR.SizeVerCursor,
-    (_EDGE.TopEdge | _EDGE.LeftEdge).value: _CURSOR.SizeFDiagCursor,
-    (_EDGE.BottomEdge | _EDGE.RightEdge).value: _CURSOR.SizeFDiagCursor,
-    (_EDGE.TopEdge | _EDGE.RightEdge).value: _CURSOR.SizeBDiagCursor,
-    (_EDGE.BottomEdge | _EDGE.LeftEdge).value: _CURSOR.SizeBDiagCursor,
-}
 NEW_INSTANCE_OFFSET = 40
 STYLE_SHEET = """
     QWidget { background: #101721; color: #dce8f5; font-size: 12px; }
@@ -49,11 +32,6 @@ STYLE_SHEET = """
 
 class ScopeWindow(QtWidgets.QWidget):
     closed = QtCore.Signal()
-    # Compositing Linux window managers (Marco, for one) draw a drop shadow around a shaped
-    # window's whole rectangle, which shows as dark corners around Circular. They don't
-    # shadow a window with an alpha channel, so Linux asks for one. Windows is left alone.
-    translucent_window = sys.platform.startswith("linux")
-
     def __init__(self, capture, settings, slot=0):
         super().__init__()
         self.capture = capture
@@ -65,7 +43,6 @@ class ScopeWindow(QtWidgets.QWidget):
         self.held = np.empty((0, 2))
         self.auto = AutoGain()
         self.auto_updated_at = None
-        self.drag_origin = None
         self.shut_down = False
         self.active_mode = MODE_STUDIO
         self.studio_geometry = None
@@ -86,11 +63,9 @@ class ScopeWindow(QtWidgets.QWidget):
                                     for i, color in enumerate(PRESETS[DEFAULT_THEME])))
 
         self.setWindowTitle(self.title)
-        self.setWindowFlags(QtCore.Qt.WindowType.FramelessWindowHint |
-                            QtCore.Qt.WindowType.Tool |
-                            QtCore.Qt.WindowType.WindowStaysOnTopHint)
-        if self.translucent_window:
-            self.setAttribute(QtCore.Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.chrome = default_chrome(self)
+        self.setWindowFlags(self.chrome.window_flags())
+        self.chrome.prepare()
         self.resize(740, 340)
         self.setStyleSheet(STYLE_SHEET)
 
@@ -475,14 +450,7 @@ class ScopeWindow(QtWidgets.QWidget):
     # Qt events -------------------------------------------------------------------------
 
     def paintEvent(self, event):
-        """A translucent window doesn't fill itself, so paint the style sheet's color."""
-        if not self.testAttribute(QtCore.Qt.WidgetAttribute.WA_TranslucentBackground):
-            return
-        option = QtWidgets.QStyleOption()
-        option.initFrom(self)
-        painter = QtGui.QPainter(self)
-        self.style().drawPrimitive(QtWidgets.QStyle.PrimitiveElement.PE_Widget, option,
-                                   painter, self)
+        self.chrome.paint()
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -553,66 +521,18 @@ class ScopeWindow(QtWidgets.QWidget):
             # Let the popup release its mouse grab before opening another window.
             QtCore.QTimer.singleShot(0, self.edit_colors)
 
-    def resize_edges(self, position):
-        """Which window edges a point in Studio's border grabs; empty when it grabs none.
-
-        Studio is frameless, so it draws no Windows border to resize by. Its layout margin
-        leaves a strip around the edge that no child widget covers; the outer part of that
-        strip acts as the border. Near a corner, the grab area along each edge is longer,
-        so the corner is easy to hit.
-        """
-        edges = QtCore.Qt.Edge(0)
-        if self.active_mode != MODE_STUDIO:
-            return edges
-        x, y = position.x(), position.y()
-        width, height = self.width(), self.height()
-        if not (0 <= x < width and 0 <= y < height):
-            return edges
-        near_left, near_right = x < RESIZE_CORNER, x >= width - RESIZE_CORNER
-        near_top, near_bottom = y < RESIZE_CORNER, y >= height - RESIZE_CORNER
-        on_left, on_right = x < RESIZE_BORDER, x >= width - RESIZE_BORDER
-        on_top, on_bottom = y < RESIZE_BORDER, y >= height - RESIZE_BORDER
-        if on_left or ((on_top or on_bottom) and near_left):
-            edges |= QtCore.Qt.Edge.LeftEdge
-        if on_right or ((on_top or on_bottom) and near_right):
-            edges |= QtCore.Qt.Edge.RightEdge
-        if on_top or ((on_left or on_right) and near_top):
-            edges |= QtCore.Qt.Edge.TopEdge
-        if on_bottom or ((on_left or on_right) and near_bottom):
-            edges |= QtCore.Qt.Edge.BottomEdge
-        return edges
-
     def mousePressEvent(self, event):
-        """Resize Studio by its border or drag it by its title strip.
-
-        Other modes use FaceGestures.
-        """
-        if event.button() != QtCore.Qt.MouseButton.LeftButton:
-            return
-        edges = self.resize_edges(event.position().toPoint())
-        if edges:
-            # The window system runs the resize, the same as for a normal window border.
-            self.windowHandle().startSystemResize(edges)
-        elif event.position().y() < TITLE_STRIP_HEIGHT:
-            self.drag_origin = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+        self.chrome.mouse_press(event)
 
     def mouseMoveEvent(self, event):
-        if self.drag_origin is not None:
-            self.move(event.globalPosition().toPoint() - self.drag_origin)
-            return
-        edges = self.resize_edges(event.position().toPoint())
-        cursor = RESIZE_CURSORS.get(edges.value)
-        if cursor is None:
-            self.unsetCursor()
-        else:
-            self.setCursor(cursor)
+        self.chrome.mouse_move(event)
 
     def mouseReleaseEvent(self, event):
-        self.drag_origin = None
+        self.chrome.mouse_release(event)
 
     def leaveEvent(self, event):
         super().leaveEvent(event)
-        self.unsetCursor()
+        self.chrome.leave()
 
     def closeEvent(self, event):
         if self.shut_down:
