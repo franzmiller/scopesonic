@@ -14,7 +14,7 @@ scopesonic draws the audio your Windows PC is playing as a live oscilloscope. It
 
 ## Why you might like it
 
-- **Make it yours:** choose from five color themes or build your own, then set the size and stay-on-top behavior.
+- **Make it yours:** choose from fifteen color themes or build your own, then set the size and stay-on-top behavior.
 - **Zoom into the waveform:** go from 50 ms down to 0.5 ms, with refresh rates up to 60 FPS. Auto gain keeps quiet and loud songs filling the view.
 - **Watch in XY:** plot the left channel against the right to see stereo width, or the pictures drawn by oscilloscope music.
 - **Run several at once:** each copy remembers its own position and settings.
@@ -192,9 +192,11 @@ routed to another device (such as HDMI) is not included.
   the first displayed channel. Falls back to the newest window when no crossing
   exists; complex music will not necessarily look stable. Not used in XY.
 - **Freeze:** hold the current snapshot. Time zoom and gain still work.
-- **Theme:** Volt neon, Cyberpunk, Amber CRT, Ice, Matrix, or Custom.
-- **Colors…:** opens one settings dialog with buttons for background and each
-  trace. Pick colors, then press OK in the settings dialog to apply them; Cancel
+- **Theme:** Volt neon, Cyberpunk, Amber CRT, Ice, Matrix, Night Owl, Cobalt2, Paris,
+  Vaporwave Sunset, Molokai, Omni, Emerald Synth, Dracula, Nord, Mezcal, or Custom.
+- **Colors…:** opens one settings dialog with buttons for the background, each
+  trace, and the circular face's outline (which follows the left trace unless you
+  untick "Circle outline matches the left trace"). Pick colors, then press OK in the settings dialog to apply them; Cancel
   leaves the previous scheme intact. Uses non-native Qt color pickers, and opens
   after the right-click popup releases its mouse grab.
 - **Controls:** hide the settings for a cleaner, more compact view.
@@ -289,10 +291,15 @@ drag and resize, the circular clip, hiding to the tray, closing (the process sho
 leave Task Manager) and running two copies.
 
 **Common changes:**
-- **Add a color theme:** add a line to `PRESETS` in `themes.py`.
+- **Add a color theme:** add a line to `PRESETS` in `themes.py`: a background, a left and
+  a right color, and optionally a fourth color for the circular face's outline. The
+  tests check that each theme is dark and that its traces are readable and distinct.
 - **Add a release:** update `__version__` in `scopesonic/__init__.py` and `CHANGELOG.md`.
 - **Name style:** the product is always `scopesonic`, all lowercase.
 
 ---
+
+Several color themes use colors from the Gogh collection of terminal color schemes
+(<https://github.com/Gogh-Co/Gogh>).
 
 *scopesonic is free software under the GPL-3.0-or-later license.*

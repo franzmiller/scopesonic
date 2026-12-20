@@ -9,7 +9,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from scopesonic.themes import Theme
+from scopesonic.themes import PRESETS, Theme
 from scopesonic.ui.chrome import (
     MIN_FACE_HEIGHT,
     MIN_FACE_WIDTH,
@@ -17,7 +17,9 @@ from scopesonic.ui.chrome import (
     NativeChrome,
     default_chrome,
 )
+from scopesonic.ui.color_dialog import ColorDialog
 from scopesonic.ui.main_window import ScopeWindow
+from scopesonic.ui.round_view import RoundView
 from tests.fakes import FakeCapture
 
 
@@ -914,6 +916,115 @@ class ColorTests(WindowTestCase):
             self.assertEqual(widget.custom_theme.background, "#123456")
             widget.tick()
 
+
+
+class ThemeOutlineTests(WindowTestCase):
+    """The circular face's ring can have its own color, saved with the custom theme."""
+
+    def ring_pixel(self, theme):
+        view = RoundView()
+        view.resize(200, 200)
+        view.set_theme(theme, theme.trace_colors("Stereo"))
+        color = view.grab().toImage().pixelColor(100, 3)
+        return color.name()
+
+    def test_the_ring_is_drawn_in_the_outline_color(self):
+        plain = Theme("#101010", "#ff0000", "#0000ff")
+        ringed = Theme("#101010", "#ff0000", "#0000ff", "#00ff00")
+        self.assertEqual(self.ring_pixel(plain), "#ff0000")
+        self.assertEqual(self.ring_pixel(ringed), "#00ff00")
+
+    def test_a_preset_with_its_own_ring_reaches_the_circular_view(self):
+        widget = self.make_window()
+        widget.controls.theme.setCurrentText("Vaporwave Sunset")
+        self.assertEqual(widget.round_view.theme.outline_color, PRESETS["Vaporwave Sunset"].outline)
+        widget.controls.theme.setCurrentText("Volt neon")
+        self.assertEqual(widget.round_view.theme.outline_color, PRESETS["Volt neon"].left)
+
+    def test_every_preset_is_in_the_theme_box_and_the_right_click_menu(self):
+        widget = self.make_window()
+        box = [widget.controls.theme.itemText(i) for i in range(widget.controls.theme.count())]
+        self.assertEqual(box, [*PRESETS, "Custom"])
+
+    def test_a_custom_ring_is_saved_and_restored(self):
+        widget = self.make_window()
+        widget.custom_theme = Theme("#010203", "#aa0000", "#00aa00", "#0000aa")
+        widget.close()
+        self.assertEqual(self.settings.value("color3"), "#0000aa")
+        restored = self.make_window()
+        self.assertEqual(restored.custom_theme, Theme("#010203", "#aa0000", "#00aa00", "#0000aa"))
+
+    def test_a_custom_theme_without_a_ring_saves_none_and_clears_an_old_one(self):
+        self.settings.setValue("color3", "#0000aa")
+        widget = self.make_window()
+        widget.custom_theme = Theme("#010203", "#aa0000", "#00aa00")
+        widget.close()
+        self.assertFalse(self.settings.contains("color3"))
+        self.assertIsNone(self.make_window().custom_theme.outline)
+
+    def test_colors_saved_before_the_ring_existed_still_load(self):
+        for i, color in enumerate(("#010203", "#aa0000", "#00aa00")):
+            self.settings.setValue(f"color{i}", color)
+        widget = self.make_window(show=False)
+        self.assertEqual(widget.custom_theme, Theme("#010203", "#aa0000", "#00aa00"))
+        self.assertEqual(widget.custom_theme.outline_color, "#aa0000")
+
+    def test_an_empty_saved_ring_means_the_left_trace(self):
+        self.settings.setValue("color3", "")
+        self.assertIsNone(self.make_window(show=False).custom_theme.outline)
+
+
+class ColorDialogOutlineTests(WindowTestCase):
+    def dialog(self, theme):
+        dialog = ColorDialog(theme)
+        self.addCleanup(dialog.deleteLater)
+        return dialog
+
+    def test_the_ring_matches_the_left_trace_until_given_its_own_color(self):
+        dialog = self.dialog(Theme("#000000", "#ff0000", "#0000ff"))
+        self.assertTrue(dialog.match_left.isChecked())
+        self.assertFalse(dialog.buttons[3].isEnabled())
+        self.assertIsNone(dialog.theme().outline)
+        self.assertIn("#ff0000", dialog.buttons[3].text())
+
+    def test_the_ring_button_follows_the_left_trace_while_matching(self):
+        dialog = self.dialog(Theme("#000000", "#ff0000", "#0000ff"))
+        dialog.set_color(1, QtGui.QColor("#123456"))
+        self.assertIn("#123456", dialog.buttons[3].text())
+        self.assertIsNone(dialog.theme().outline)
+
+    def test_unticking_starts_the_ring_from_the_current_left_color(self):
+        dialog = self.dialog(Theme("#000000", "#ff0000", "#0000ff"))
+        dialog.set_color(1, QtGui.QColor("#123456"))
+        dialog.match_left.setChecked(False)
+        self.assertTrue(dialog.buttons[3].isEnabled())
+        self.assertEqual(dialog.theme().outline, "#123456")
+
+    def test_a_ring_color_is_kept_when_matching_is_switched_off_and_on(self):
+        dialog = self.dialog(Theme("#000000", "#ff0000", "#0000ff"))
+        dialog.match_left.setChecked(False)
+        dialog.set_color(3, QtGui.QColor("#00ff00"))
+        self.assertEqual(dialog.theme().outline, "#00ff00")
+        dialog.match_left.setChecked(True)
+        self.assertIsNone(dialog.theme().outline)
+        dialog.match_left.setChecked(False)
+        self.assertEqual(dialog.theme().outline, "#00ff00")
+
+    def test_a_theme_with_its_own_ring_opens_with_matching_off(self):
+        dialog = self.dialog(Theme("#000000", "#ff0000", "#0000ff", "#00ff00"))
+        self.assertFalse(dialog.match_left.isChecked())
+        self.assertTrue(dialog.buttons[3].isEnabled())
+        self.assertEqual(dialog.theme(), Theme("#000000", "#ff0000", "#0000ff", "#00ff00"))
+
+    def test_accepting_the_dialog_gives_the_window_the_ring(self):
+        widget = self.make_window()
+        widget.edit_colors()
+        dialog = widget.color_dialog
+        dialog.match_left.setChecked(False)
+        dialog.set_color(3, QtGui.QColor("#00ff00"))
+        dialog.accept()
+        self.assertEqual(widget.custom_theme.outline, "#00ff00")
+        self.assertEqual(widget.round_view.theme.outline_color, "#00ff00")
 
 
 class NativeChromeTests(WindowTestCase):

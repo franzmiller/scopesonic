@@ -60,8 +60,7 @@ class ScopeWindow(QtWidgets.QWidget):
         # own saved geometry.
         face_width = settings.value("face_width")
         self.face_width = int(face_width) if face_width is not None else None
-        self.custom_theme = Theme(*(settings.value(f"color{i}", color)
-                                    for i, color in enumerate(PRESETS[DEFAULT_THEME])))
+        self.custom_theme = self._load_custom_theme(settings)
 
         self.setWindowTitle(self.title)
         self.chrome = default_chrome(self)
@@ -139,6 +138,14 @@ class ScopeWindow(QtWidgets.QWidget):
         for child in (self.header_widget, self.plot_view, self.round_view, self.controls,
                       self.footer_widget):
             child.setCursor(QtCore.Qt.CursorShape.ArrowCursor)
+
+    @staticmethod
+    def _load_custom_theme(settings):
+        """The saved custom colors; an older save has no ring color, which means "left"."""
+        colors = [settings.value(f"color{i}", color)
+                  for i, color in enumerate(PRESETS[DEFAULT_THEME][:3])]
+        outline = settings.value("color3")
+        return Theme(*colors, outline if isinstance(outline, str) and outline else None)
 
     @staticmethod
     def _header_button(text, layout, checkable=False):
@@ -611,7 +618,11 @@ class ScopeWindow(QtWidgets.QWidget):
         for name, geometry in self.mode_geometries.items():
             if geometry is not None:
                 self.settings.setValue(f"geometry_{name}", geometry)
-        for i, color in enumerate(self.custom_theme):
+        for i, color in enumerate(self.custom_theme[:3]):
             self.settings.setValue(f"color{i}", color)
+        if self.custom_theme.outline:
+            self.settings.setValue("color3", self.custom_theme.outline)
+        else:
+            self.settings.remove("color3")
         self.controls.save(self.settings)
         self.settings.sync()  # The process exits right after this.

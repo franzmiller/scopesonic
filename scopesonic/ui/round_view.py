@@ -44,7 +44,7 @@ class RoundView(QtWidgets.QWidget):
         face = QtCore.QRectF((self.width() - size) / 2 + 3,
                              (self.height() - size) / 2 + 3, size - 6, size - 6)
         painter.setBrush(QtGui.QColor(self.theme.background))
-        painter.setPen(QtGui.QPen(QtGui.QColor(self.theme.left), 2))
+        painter.setPen(QtGui.QPen(QtGui.QColor(self.theme.outline_color), 2))
         painter.drawEllipse(face)
         clip = QtGui.QPainterPath()
         clip.addEllipse(face.adjusted(3, 3, -3, -3))
