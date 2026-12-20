@@ -18,6 +18,7 @@ class PlotView(pg.PlotWidget):
         self.hideButtons()
         self.showGrid(x=True, y=True, alpha=0.15)
         self.xy = False
+        self.auto_scaled = False
         self._label_axes()
         # Otherwise pyqtgraph rescales small ranges and relabels them, e.g. "mms".
         for axis in ("bottom", "left"):
@@ -57,9 +58,20 @@ class PlotView(pg.PlotWidget):
         self.setAspectLocked(xy)
         self._label_axes()
 
+    def set_auto_scaled(self, auto_scaled):
+        """Say in the axis titles when Auto gain is moving the amplitude scale."""
+        if auto_scaled == self.auto_scaled:
+            return
+        self.auto_scaled = auto_scaled
+        self._label_axes()
+
     def _label_axes(self):
-        self.setLabel("bottom", "Left (FS)" if self.xy else "Time (ms)")
-        self.setLabel("left", "Right (FS)" if self.xy else "Amplitude (FS)")
+        # The title must fit the short Studio plot, so Amplitude is shortened when auto.
+        auto = self.auto_scaled
+        self.setLabel("bottom", ("Left (FS, auto)" if auto else "Left (FS)") if self.xy
+                      else "Time (ms)")
+        self.setLabel("left", ("Right (FS, auto)" if auto else "Right (FS)") if self.xy
+                      else ("Amp (FS, auto)" if auto else "Amplitude (FS)"))
 
     def set_theme(self, theme, trace_colors):
         self.setBackground(theme.background)

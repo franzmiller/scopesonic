@@ -1,5 +1,6 @@
 """Offscreen GUI checks with synthetic audio; no Windows driver required."""
 import math
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -56,6 +57,37 @@ class TranslucentWindowTests(WindowTestCase):
             for x, y in ((0, 0), (last_x, 0), (0, last_y), (last_x, last_y),
                          (last_x // 2, 4)):
                 self.assertEqual(image.pixelColor(x, y).alpha(), 255, (name, x, y))
+
+
+class AutoAxisTitleTests(WindowTestCase):
+    """The amplitude axis says so when Auto gain is what sets its range."""
+
+    def titles(self, widget):
+        view = widget.plot_view
+
+        def text(axis):  # labelString wraps the text in a styled span.
+            return re.sub(r"<[^>]*>", "", view.getAxis(axis).labelString()).strip()
+        return text("bottom"), text("left")
+
+    def test_titles_follow_the_auto_checkbox_in_both_views(self):
+        widget = self.make_window()
+        controls = widget.controls
+        controls.channel.setCurrentText("Stereo")
+        controls.auto_gain.setChecked(True)
+        self.assertEqual(self.titles(widget), ("Time (ms)", "Amp (FS, auto)"))
+        controls.auto_gain.setChecked(False)
+        self.assertEqual(self.titles(widget), ("Time (ms)", "Amplitude (FS)"))
+        controls.channel.setCurrentText("XY")
+        self.assertEqual(self.titles(widget), ("Left (FS)", "Right (FS)"))
+        controls.auto_gain.setChecked(True)
+        self.assertEqual(self.titles(widget), ("Left (FS, auto)", "Right (FS, auto)"))
+        controls.channel.setCurrentText("Stereo")
+        self.assertEqual(self.titles(widget), ("Time (ms)", "Amp (FS, auto)"))
+
+    def test_auto_gain_tooltip_says_the_axis_labels_change(self):
+        tip = self.make_window().controls.auto_gain.toolTip()
+        self.assertTrue(tip.startswith("Auto-gain."))
+        self.assertIn("axis labels change", tip)
 
 
 class ModeAndSettingsTests(WindowTestCase):
@@ -493,9 +525,10 @@ class AutoGainTests(WindowTestCase):
         self.assertTrue(widget.controls.auto_gain.isChecked())
         self.assertFalse(widget.controls.gain.isEnabled())
         widget.tick()
-        self.assertAlmostEqual(widget.controls.gain.value(), 4.0, places=1)
+        # The quiet audio peaks at 0.2, so the 5x step is the largest that still fits.
+        self.assertEqual(widget.controls.gain.value(), 5.0)
         y_range = widget.plot_view.getViewBox().viewRange()[1]
-        np.testing.assert_allclose(y_range, [-0.25, 0.25], atol=0.01)
+        np.testing.assert_allclose(y_range, [-0.2, 0.2], atol=0.01)
 
     def test_turning_it_off_restores_the_manual_gain(self):
         widget = self.quiet_window()

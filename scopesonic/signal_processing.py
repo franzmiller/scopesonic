@@ -56,22 +56,34 @@ def channel_peak(audio, channel):
 
 
 class AutoGain:
-    """Picks a gain that makes recent audio fill most of the view.
+    """Picks a gain that makes recent audio fill the view, in round steps.
 
-    The tracked level jumps up to a louder peak at once, so loud passages never overflow
-    the view, and eases down over a couple of seconds, so the trace doesn't pump with
-    every beat. Near-silence leaves the gain alone instead of magnifying noise.
+    The gain is always one of STEPS (a 1-2-5 sequence), so the axis range stays a round
+    number such as +-1, +-0.5 or +-0.2 and its labels change only when a step happens,
+    not continuously. The tracked level jumps up to a louder peak at once, and the gain
+    steps down with it, so loud passages never overflow the view. A quieter level eases
+    down over a couple of seconds and must then stay quiet for HOLD_SECONDS before the gain
+    steps up, so the view doesn't flip back and forth near a boundary. Near-silence
+    leaves the gain alone instead of magnifying noise.
     """
 
-    TARGET = 0.8  # Peaks fill 80% of the view.
-    MIN_GAIN = 0.5
-    MAX_GAIN = 20.0
+    STEPS = (0.5, 1.0, 2.0, 5.0, 10.0, 20.0)
+    MIN_GAIN = STEPS[0]
+    MAX_GAIN = STEPS[-1]
+    FIT = 1.0  # The largest step at which the peaks still fit the view.
     RELEASE_SECONDS = 2.0
+    HOLD_SECONDS = 1.5
     SILENCE = 10 ** (-50 / 20)  # -50 dBFS
 
     def __init__(self, gain=1.0):
         self.gain = gain
         self.level = None
+        self.waiting = 0.0  # Seconds the level has asked for a higher gain.
+
+    def step_for(self, level):
+        """The largest step at which a peak of this level still fits the view."""
+        fitting = [step for step in self.STEPS if level * step <= self.FIT * (1 + 1e-9)]
+        return fitting[-1] if fitting else self.MIN_GAIN
 
     def update(self, peak, elapsed):
         """Take the latest peak and the seconds since the last update; return the gain."""
@@ -79,9 +91,20 @@ class AutoGain:
             # Hold everything: easing the level toward silence would raise the gain to
             # its maximum and blow up the noise floor when the music stops.
             return self.gain
-        if self.level is None or peak >= self.level:
+        first = self.level is None
+        if first or peak >= self.level:
             self.level = peak
         else:
             self.level += (peak - self.level) * (1 - np.exp(-elapsed / self.RELEASE_SECONDS))
-        self.gain = float(np.clip(self.TARGET / self.level, self.MIN_GAIN, self.MAX_GAIN))
+        step = self.step_for(self.level)
+        if first or step < self.gain:
+            self.gain = step
+            self.waiting = 0.0
+        elif step > self.gain:
+            self.waiting += elapsed
+            if self.waiting >= self.HOLD_SECONDS:
+                self.gain = step
+                self.waiting = 0.0
+        else:
+            self.waiting = 0.0
         return self.gain

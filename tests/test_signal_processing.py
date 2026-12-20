@@ -67,27 +67,63 @@ class ChannelPeakTests(unittest.TestCase):
 
 
 class AutoGainTests(unittest.TestCase):
-    def test_quiet_audio_is_scaled_to_fill_most_of_the_view(self):
-        self.assertAlmostEqual(AutoGain().update(0.2, 0), 4.0)
-
-    def test_louder_audio_takes_effect_at_once(self):
+    def test_gain_is_always_a_round_step(self):
         auto = AutoGain()
-        auto.update(0.1, 0)
-        self.assertAlmostEqual(auto.update(0.4, 0.016), 2.0)
+        for peak in (0.03, 0.07, 0.15, 0.2, 0.33, 0.45, 0.6, 0.99, 1.0, 1.7):
+            auto.level = None
+            self.assertIn(auto.update(peak, 0), AutoGain.STEPS, peak)
 
-    def test_quieter_audio_eases_in_over_seconds(self):
+    def test_picks_the_largest_step_where_the_peak_still_fits(self):
+        for peak, gain in ((0.2, 5.0), (0.21, 2.0), (0.5, 2.0), (0.51, 1.0), (1.0, 1.0),
+                           (1.01, 0.5), (0.1, 10.0)):
+            self.assertEqual(AutoGain().update(peak, 0), gain, peak)
+
+    def test_louder_audio_steps_down_at_once(self):
+        auto = AutoGain()
+        self.assertEqual(auto.update(0.1, 0), 10.0)
+        self.assertEqual(auto.update(0.4, 0.016), 2.0)
+
+    def test_quieter_audio_steps_up_only_after_it_stays_quiet(self):
         auto = AutoGain()
         auto.update(0.4, 0)
-        self.assertAlmostEqual(auto.update(0.1, 0.016), 2.0, places=1)
-        for _ in range(int(2 / 0.016)):
+        self.assertEqual(auto.gain, 2.0)
+        asked_at = stepped_at = None
+        for tick in range(1, 2000):
+            elapsed = tick * 0.016
             gain = auto.update(0.1, 0.016)
-        self.assertTrue(3 < gain < 6, gain)  # About halfway after one release time.
-        for _ in range(int(20 / 0.016)):
-            gain = auto.update(0.1, 0.016)
-        self.assertAlmostEqual(gain, 8.0, places=2)
+            if asked_at is None and auto.step_for(auto.level) > 2.0:
+                asked_at = elapsed
+            if stepped_at is None and gain > 2.0:
+                stepped_at = elapsed
+        self.assertIsNotNone(asked_at)
+        self.assertGreater(asked_at, 1.0)  # The level itself eases down over seconds.
+        self.assertGreaterEqual(stepped_at - asked_at, AutoGain.HOLD_SECONDS - 0.05)
+        self.assertEqual(gain, 5.0)
+
+    def test_a_brief_dip_does_not_step_up(self):
+        auto = AutoGain()
+        auto.update(0.4, 0)
+        for _ in range(500):  # Loud, with short quiet gaps that never last the hold time.
+            auto.update(0.4, 0.016)
+            for _ in range(3):
+                auto.update(0.05, 0.016)
+        self.assertEqual(auto.gain, 2.0)
+
+    def test_a_loud_peak_cancels_a_pending_step_up(self):
+        auto = AutoGain()
+        auto.update(0.4, 0)
+        auto.level = 0.1  # As if the audio had just gone quiet.
+        auto.update(0.1, 1.0)
+        self.assertEqual(auto.gain, 2.0)
+        auto.update(0.4, 0.016)
+        auto.level = 0.1
+        auto.update(0.1, 1.0)
+        self.assertEqual(auto.gain, 2.0)  # The wait started over.
+
+    def test_starts_on_a_step_even_from_a_hand_set_gain(self):
+        self.assertEqual(AutoGain(gain=7.33).update(0.3, 0), 2.0)
 
     def test_gain_stays_within_limits(self):
-        self.assertEqual(AutoGain().update(1.0, 0), 0.8)
         self.assertEqual(AutoGain().update(2.0, 0), AutoGain.MIN_GAIN)
         self.assertEqual(AutoGain().update(0.01, 0), AutoGain.MAX_GAIN)
 
@@ -96,10 +132,11 @@ class AutoGainTests(unittest.TestCase):
         auto.update(0.2, 0)
         for _ in range(100):
             gain = auto.update(0.0, 1)
-        self.assertAlmostEqual(gain, 4.0)
+        self.assertEqual(gain, 5.0)
         self.assertEqual(AutoGain(gain=3).update(0.0, 0), 3)
         # Music coming back at the same level picks up right where it was.
-        self.assertAlmostEqual(auto.update(0.2, 0.016), 4.0)
+        self.assertEqual(auto.update(0.2, 0.016), 5.0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -48,7 +48,8 @@ class ControlsPanel(QtWidgets.QWidget):
         self.manual_gain = self.gain.value()
         self.gain.valueChanged.connect(self._remember_manual_gain)
         self.auto_gain = QtWidgets.QCheckBox("Auto")
-        self.auto_gain.setToolTip("Scale the trace so the recent audio fills most of the view")
+        self.auto_gain.setToolTip("Auto-gain. Scales the graph dynamically so the waveform "
+                                  "fills the window. The axis labels change with it.")
         self.auto_gain.setChecked(settings.value("auto_gain", True, type=bool))
         self.auto_gain.toggled.connect(self._update_auto_gain)
         self._update_auto_gain(self.auto_gain.isChecked())

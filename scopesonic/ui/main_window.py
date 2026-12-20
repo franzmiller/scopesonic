@@ -258,6 +258,7 @@ class ScopeWindow(QtWidgets.QWidget):
         controls = self.controls
         window_ms = controls.zoom.value()
         gain = controls.gain.value()
+        self.plot_view.set_auto_scaled(controls.auto_gain.isChecked())
         caption = f"{window_ms:g} ms · {controls.fps.currentText()}"
         if controls.channel.currentText() == CHANNEL_XY:
             left, right = xy_snapshot(self.held, self.capture.rate, window_ms)

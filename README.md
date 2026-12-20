@@ -161,11 +161,13 @@ routed to another device (such as HDMI) is not included.
 - **Gain:** vertical zoom, independent of playback volume. At 4× gain the Studio
   amplitude axis spans ±0.25, so it always reads the true level as a fraction of full
   scale (FS). Anything outside the view is clipped visually, not changed in playback.
-- **Auto** (next to gain, on by default): sets the gain so recent audio fills about
-  80% of the view. It follows louder audio at once and eases back over about two
-  seconds when it gets quieter, between 0.5× and 20×, and holds steady during
-  silence. The gain box shows the automatic value; turning Auto off restores the
-  gain you set by hand.
+- **Auto** (next to gain, on by default): picks the largest round gain (0.5×, 1×, 2×,
+  5×, 10× or 20×) at which recent audio still fits the view, so the amplitude axis
+  always spans a round range such as ±1, ±0.5 or ±0.2, and its labels change in
+  steps instead of drifting. It follows louder audio at once and zooms back in only
+  after the audio has stayed quieter for a couple of seconds, and it holds steady
+  during silence. The gain box shows the automatic value, and the axis title reads
+  "Amp (FS, auto)" while Auto is on. Turning Auto off restores the gain you set by hand.
 - **Left / Right / Mix / Stereo / XY:** channel display. Mix averages channels and
   may cancel opposite-phase content. Stereo displays the first two channels.
   **XY** plots the left channel across and the right channel up, as an
