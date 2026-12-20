@@ -77,8 +77,21 @@ running so the trace is current as soon as it reappears.
 scopesonic is portable on Linux too: everything it needs stays in its own folder. It
 listens to what an output is playing through PipeWire or PulseAudio, which most current
 desktops use. Linux support is new and still being tested, so how the window behaves on
-different desktops (the tray icon, stay on top, and window positions under Wayland) isn't
-known yet. Reports are very welcome.
+different desktops isn't known yet. Reports are very welcome.
+
+On Linux, Studio is a normal desktop window: your desktop draws its title bar and borders,
+you move and resize it as usual, and it has a taskbar and Alt+Tab entry. Minimize goes to
+the taskbar and the close button quits. Compact and Circular stay frameless and have no
+taskbar entry; drag anywhere on the face to move (the window system does the moving, which
+also works under Wayland), and Shift+drag to resize. Stay on top works on X11, but Wayland
+lets the desktop ignore it. The tray icon works where the desktop shows one.
+
+Under **Wayland** the desktop, not scopesonic, decides where a window goes, so scopesonic
+can't restore its position or keep its place when you change modes; the window opens
+wherever the desktop puts it. GNOME also draws no title bar for apps, so Studio's title bar
+may look different from your other windows, and GNOME shows tray icons only with its
+AppIndicator extension. If you prefer the exact X11 behavior, run
+`QT_QPA_PLATFORM=xcb ./scopesonic.sh` to start scopesonic through XWayland.
 
 You need Python 3.11 or newer with venv support (on Debian, Ubuntu and Kali:
 `sudo apt install python3-venv`; Fedora includes it with `python3`), and internet access
@@ -185,7 +198,8 @@ routed to another device (such as HDMI) is not included.
   leaves the previous scheme intact. Uses non-native Qt color pickers, and opens
   after the right-click popup releases its mouse grab.
 - **Controls:** hide the settings for a cleaner, more compact view.
-- Drag the title strip to move; drag any edge or corner to resize.
+- Drag the title strip to move; drag any edge or corner to resize. (On Linux, Studio's
+  title bar and borders come from your desktop, and you use those.)
 - **Refresh outputs:** retry capture or update the selection. If you plug in a
   new interface and it does not appear, restart scopesonic; PortAudio's device
   enumeration may remain cached for the lifetime of the process. This applies to
@@ -249,7 +263,8 @@ scopesonic/
     controls.py         settings panel, and loading and saving its values
     plot_view.py        rectangular face (Studio, Compact)
     round_view.py       circular face
-    gestures.py         drag, Shift+drag resize and wheel zoom on the faces
+    chrome.py           the window frame: flags, moving and resizing (frameless or native)
+    gestures.py         wheel zoom on the faces, and hands drag and resize to the chrome
     color_dialog.py     custom color editor
 tests/                  run offscreen with synthetic audio
 ```

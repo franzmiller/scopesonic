@@ -47,7 +47,7 @@ its window open. What's left:
 | 11 | Change | Rename Compact to Boxed, make its S/M/L sizes 50% larger, and allow stretching as in Studio | Idea |
 | 12 | Feature | XYZ oscilloscope mode | Idea |
 | 14 | Feature | Optional system stats line naming the app or window using the most CPU or memory right now | Idea |
-| 15 | Feature | macOS version: needs a capture backend (macOS has no built-in loopback, so likely a virtual device such as BlackHole), plus a launcher and testing. Linux: capture and `scopesonic.sh` exist; still to do are the window's behavior (tray, stay on top, a regular window with a normal title bar, Wayland positions) and testing on other distros and desktops | Idea |
+| 15 | Feature | macOS version: needs a capture backend (macOS has no built-in loopback, so likely a virtual device such as BlackHole), plus a launcher and testing. Linux: capture, `scopesonic.sh` and a native Studio window (title bar, taskbar entry) exist; still to do are testing on other distros and desktops, and Wayland (stay on top is ignored there) | Idea |
 | 16 | Change | Tooltips on hover for every control and right-click menu item, explaining what it does (today only zoom, gain and a few others have one) | Idea |
 | 17 | Testing | Test beyond the one Windows 10 PC: Windows 11, ARM-based PCs, display scaling above 100%, multiple monitors | Idea |
 | 18 | Change | Replace the VBScript launcher, which Microsoft is phasing out, with one that doesn't depend on VBScript | Idea |

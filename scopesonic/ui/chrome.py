@@ -2,8 +2,9 @@
 
 ScopeWindow asks a Chrome for everything about its frame and keeps the rest (shape, modes,
 the tray) to itself. `default_chrome()` is the only platform check, the way
-`default_backend()` is for audio capture. Today there is one Chrome, FramelessChrome: the
-window draws its own header and handles its own moving and resizing.
+`default_backend()` is for audio capture. FramelessChrome draws its own header and handles
+its own moving and resizing (Windows). NativeChrome (Linux) gives Studio the desktop's own
+title bar and borders, and keeps the small faces frameless.
 """
 import sys
 
@@ -35,15 +36,24 @@ RESIZE_CURSORS = {
 class Chrome:
     """What a window frame must provide. ScopeWindow forwards its frame events here."""
 
+    # Whether the operating system draws Studio's title, minimize and close, so the
+    # window's own header leaves them out.
+    native_title = False
+    studio_margin = 9  # Studio's inner margin, in pixels.
+
     def __init__(self, window):
         self.window = window
 
-    def window_flags(self):
-        """The flags the window is created with (stay-on-top is added or removed later)."""
+    def window_flags(self, mode):
+        """The flags the window is created with in this mode (stay-on-top is added or
+        removed later)."""
         raise NotImplementedError
 
     def prepare(self):
         """Window attributes that must be set before the first show."""
+
+    def apply_mode(self, mode):
+        """Give the window the frame this mode needs; it may have to be re-shown."""
 
     def paint(self):
         """Paint the window's own background, if the frame needs that."""
@@ -80,7 +90,7 @@ class FramelessChrome(Chrome):
         self.drag_origin = None  # Studio's title strip, or a face dragged by its whole area.
         self.resize_origin = None  # A face resized with Shift held.
 
-    def window_flags(self):
+    def window_flags(self, mode):
         return (QtCore.Qt.WindowType.FramelessWindowHint | QtCore.Qt.WindowType.Tool |
                 QtCore.Qt.WindowType.WindowStaysOnTopHint)
 
@@ -92,6 +102,10 @@ class FramelessChrome(Chrome):
         """A translucent window doesn't fill itself, so paint the style sheet's color."""
         window = self.window
         if not window.testAttribute(QtCore.Qt.WidgetAttribute.WA_TranslucentBackground):
+            return
+        if window.active_mode == MODE_CIRCULAR:
+            # The circular view draws its own face. Leaving the rest transparent is what
+            # shapes the window under Wayland, where a mask only limits where clicks land.
             return
         option = QtWidgets.QStyleOption()
         option.initFrom(window)
@@ -199,6 +213,60 @@ class FramelessChrome(Chrome):
             window.move(position - self.drag_origin)
 
 
+class NativeChrome(FramelessChrome):
+    """Studio is a normal desktop window: native title bar, borders, resizing, and a taskbar
+    entry. Compact and Circular stay frameless (Circular's round shape needs it), but move
+    through the window system, which also works where an app may not place its own windows.
+    """
+
+    native_title = True
+    studio_margin = 6
+
+    def window_flags(self, mode):
+        return self._flags(mode, QtCore.Qt.WindowType.WindowStaysOnTopHint)
+
+    @staticmethod
+    def _flags(mode, on_top):
+        if mode == MODE_STUDIO:
+            return QtCore.Qt.WindowType.Window | on_top
+        return QtCore.Qt.WindowType.FramelessWindowHint | QtCore.Qt.WindowType.Tool | on_top
+
+    def apply_mode(self, mode):
+        window = self.window
+        current = window.windowFlags()
+        wanted = self._flags(mode, current & QtCore.Qt.WindowType.WindowStaysOnTopHint)
+        frame = QtCore.Qt.WindowType.WindowType_Mask | QtCore.Qt.WindowType.FramelessWindowHint
+        if (current & frame) == (wanted & frame):
+            return
+        # Changing window flags hides the window, so show it again if it was showing.
+        visible = window.isVisible()
+        window.setWindowFlags(wanted)
+        if visible:
+            window.show()
+
+    # Studio's border and title bar belong to the window system.
+
+    def mouse_press(self, event):
+        pass
+
+    def mouse_move(self, event):
+        pass
+
+    def face_event(self, event):
+        window = self.window
+        if (window.active_mode != MODE_STUDIO
+                and event.type() == QtCore.QEvent.Type.MouseButtonPress
+                and event.button() == QtCore.Qt.MouseButton.LeftButton
+                and not event.modifiers() & QtCore.Qt.KeyboardModifier.ShiftModifier):
+            handle = window.windowHandle()
+            if handle is not None and handle.startSystemMove():
+                return True
+        # Shift-resize, the context menu, and moving by hand if the system can't.
+        return super().face_event(event)
+
+
 def default_chrome(window):
-    """The frame for this platform. Every platform has the frameless one for now."""
+    """The frame for this platform: native Studio on Linux, frameless everywhere else."""
+    if sys.platform.startswith("linux"):
+        return NativeChrome(window)
     return FramelessChrome(window)

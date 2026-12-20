@@ -10,17 +10,31 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from scopesonic.themes import Theme
-from scopesonic.ui.chrome import MIN_FACE_HEIGHT, MIN_FACE_WIDTH, FramelessChrome, default_chrome
+from scopesonic.ui.chrome import (
+    MIN_FACE_HEIGHT,
+    MIN_FACE_WIDTH,
+    FramelessChrome,
+    NativeChrome,
+    default_chrome,
+)
 from scopesonic.ui.main_window import ScopeWindow
 from tests.fakes import FakeCapture
 
 
 class WindowTestCase(unittest.TestCase):
+    # The frame under test. Tests run against the frameless one unless a class says
+    # otherwise, so they behave the same on every platform.
+    chrome_class = FramelessChrome
+
     @classmethod
     def setUpClass(cls):
         cls.app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
     def setUp(self):
+        chrome = patch("scopesonic.ui.main_window.default_chrome",
+                       lambda window: self.chrome_class(window))
+        chrome.start()
+        self.addCleanup(chrome.stop)
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.settings = QtCore.QSettings(directory.name + "/settings.ini",
@@ -46,6 +60,17 @@ class TranslucentWindowTests(WindowTestCase):
     def test_translucent_only_where_the_platform_asks_for_it(self):
         self.assertTrue(self.make_with(True).testAttribute(self.TRANSLUCENT))
         self.assertFalse(self.make_with(False).testAttribute(self.TRANSLUCENT))
+
+    def test_circular_leaves_its_corners_transparent_and_draws_the_face(self):
+        widget = self.make_with(True)
+        widget.show()
+        widget.controls.mode.setCurrentText("Circular")
+        self.app.processEvents()
+        image = widget.grab().toImage()
+        last_x, last_y = image.width() - 1, image.height() - 1
+        for x, y in ((0, 0), (last_x, 0), (0, last_y), (last_x, last_y), (4, 4)):
+            self.assertEqual(image.pixelColor(x, y).alpha(), 0, (x, y))
+        self.assertEqual(image.pixelColor(last_x // 2, last_y // 2).alpha(), 255)
 
     def test_translucent_window_still_paints_its_whole_background_outside_circular(self):
         widget = self.make_with(True)
@@ -197,6 +222,7 @@ class PositionTests(WindowTestCase):
     def test_position_is_restored_in_any_mode(self):
         widget = self.make_window()
         widget.controls.mode.setCurrentText("Circular")
+        self.app.processEvents()  # A native frame's size is only up to date after this.
         widget.move(140, 110)
         widget.close()
         restored = self.make_window()
@@ -887,6 +913,169 @@ class ColorTests(WindowTestCase):
             dialog.reject()
             self.assertEqual(widget.custom_theme.background, "#123456")
             widget.tick()
+
+
+
+class NativeChromeTests(WindowTestCase):
+    """Linux: Studio is a normal desktop window; Compact and Circular stay frameless."""
+
+    chrome_class = NativeChrome
+    Flag = QtCore.Qt.WindowType
+    LEFT = QtCore.Qt.MouseButton.LeftButton
+
+    def kind(self, widget):
+        return widget.windowFlags() & self.Flag.WindowType_Mask
+
+    def frameless(self, widget):
+        return bool(widget.windowFlags() & self.Flag.FramelessWindowHint)
+
+    def test_studio_is_a_normal_window_and_the_small_faces_are_frameless_tools(self):
+        widget = self.make_window()
+        self.assertEqual(self.kind(widget), self.Flag.Window)
+        self.assertFalse(self.frameless(widget))
+        for mode in ("Compact", "Circular"):
+            widget.controls.mode.setCurrentText(mode)
+            self.assertEqual(self.kind(widget), self.Flag.Tool, mode)
+            self.assertTrue(self.frameless(widget), mode)
+        widget.controls.mode.setCurrentText("Studio")
+        self.assertEqual(self.kind(widget), self.Flag.Window)
+        self.assertFalse(self.frameless(widget))
+
+    def test_a_window_starts_with_the_frame_of_its_saved_mode(self):
+        self.settings.setValue("mode", "Circular")
+        widget = self.make_window(show=False)
+        self.assertEqual(self.kind(widget), self.Flag.Tool)
+        self.assertTrue(self.frameless(widget))
+
+    def test_stay_on_top_survives_every_mode_switch_and_toggle(self):
+        widget = self.make_window()
+        for pinned in (True, False, True):
+            widget.controls.pin.setChecked(pinned)
+            for mode in ("Circular", "Studio", "Compact", "Studio"):
+                widget.controls.mode.setCurrentText(mode)
+                self.assertEqual(bool(widget.windowFlags() & self.Flag.WindowStaysOnTopHint),
+                                 pinned, (pinned, mode))
+
+    def test_switching_keeps_a_shown_window_shown_and_a_hidden_one_hidden(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Circular")
+        self.assertTrue(widget.isVisible())
+        widget.controls.mode.setCurrentText("Studio")
+        widget.hide()
+        widget.controls.mode.setCurrentText("Circular")
+        self.assertFalse(widget.isVisible())
+
+    def test_the_header_leaves_out_what_the_title_bar_provides(self):
+        native = self.make_window(show=False)
+        buttons = {b.text(): b for b in native.header_widget.findChildren(QtWidgets.QPushButton)}
+        labels = native.header_widget.findChildren(QtWidgets.QLabel)
+        self.assertTrue(buttons["—"].isHidden() and buttons["×"].isHidden())
+        self.assertTrue(all(label.isHidden() for label in labels))
+        self.assertFalse(buttons["Freeze"].isHidden())
+        self.assertFalse(buttons["Controls"].isHidden())
+        self.chrome_class = FramelessChrome
+        frameless = self.make_window(show=False)
+        buttons = {b.text(): b for b in frameless.header_widget.findChildren(QtWidgets.QPushButton)}
+        self.assertFalse(buttons["—"].isHidden() or buttons["×"].isHidden())
+
+    def test_studio_margin_is_smaller_with_a_native_frame(self):
+        widget = self.make_window()
+        self.assertEqual(widget.layout().contentsMargins().left(), 6)
+        widget.controls.mode.setCurrentText("Compact")
+        self.assertEqual(widget.layout().contentsMargins().left(), 0)
+        self.chrome_class = FramelessChrome
+        self.assertEqual(self.make_window().layout().contentsMargins().left(), 9)
+
+    def test_studio_leaves_its_border_and_title_strip_to_the_window_system(self):
+        widget = self.make_window()
+        press = QtCore.QEvent.Type.MouseButtonPress
+        corner = QtCore.QPoint(widget.width() - 1, widget.height() - 1)
+        with patch.object(QtGui.QWindow, "startSystemResize") as resize:
+            widget.mousePressEvent(mouse_event(press, corner, self.LEFT))
+            widget.mousePressEvent(mouse_event(press, QtCore.QPoint(100, 20), self.LEFT))
+        resize.assert_not_called()
+        self.assertIsNone(widget.chrome.drag_origin)
+
+    def test_a_small_face_is_moved_by_the_window_system(self):
+        widget = self.make_window()
+        face = FaceDragTests()
+        for mode in ("Compact", "Circular"):
+            widget.controls.mode.setCurrentText(mode)
+            before = widget.pos()
+            with patch.object(QtGui.QWindow, "startSystemMove", return_value=True) as move:
+                FaceDragTests.send(face, widget, QtCore.QEvent.Type.MouseButtonPress,
+                                   QtCore.QPoint(300, 300))
+            move.assert_called_once_with()
+            self.assertIsNone(widget.chrome.drag_origin, mode)
+            self.assertEqual(widget.pos(), before, mode)
+
+    def test_a_face_falls_back_to_moving_by_hand_if_the_system_cannot(self):
+        widget = self.make_window()
+        widget.controls.mode.setCurrentText("Compact")
+        face = FaceDragTests()
+        before = widget.pos()
+        with patch.object(QtGui.QWindow, "startSystemMove", return_value=False):
+            FaceDragTests.send(face, widget, QtCore.QEvent.Type.MouseButtonPress,
+                               QtCore.QPoint(300, 300))
+            FaceDragTests.send(face, widget, QtCore.QEvent.Type.MouseMove,
+                               QtCore.QPoint(330, 320))
+        self.assertEqual(widget.pos() - before, QtCore.QPoint(30, 20))
+
+    def test_shift_still_resizes_a_face_and_studio_faces_never_ask_to_move(self):
+        widget = self.make_window()
+        face = FaceDragTests()
+        shift = QtCore.Qt.KeyboardModifier.ShiftModifier
+        with patch.object(QtGui.QWindow, "startSystemMove", return_value=True) as move:
+            FaceDragTests.send(face, widget, QtCore.QEvent.Type.MouseButtonPress,
+                               QtCore.QPoint(300, 300))
+            move.assert_not_called()  # Studio.
+            widget.controls.mode.setCurrentText("Compact")
+            size = widget.size()
+            FaceDragTests.drag(face, widget, QtCore.QPoint(40, 25), shift)
+            move.assert_not_called()  # Shift resizes by hand.
+        self.assertEqual(widget.width(), size.width() + 40)
+
+    def test_a_frame_past_a_screen_edge_is_nudged_back(self):
+        widget = self.make_window()
+        area = widget.screen().availableGeometry()
+        widget.move(area.left() - 1, area.top() - 1)
+        widget.move(widget.x(), area.top() - widget.frameGeometry().height() // 2)
+        self.assertLess(widget.frameGeometry().top(), area.top())
+        widget._fit_frame_on_screen()
+        self.assertEqual(widget.frameGeometry().top(), area.top())
+        widget.move(area.right() - widget.frameGeometry().width() // 2, widget.y())
+        widget._fit_frame_on_screen()
+        self.assertEqual(widget.frameGeometry().right(), area.right())
+
+    def test_a_hidden_window_is_not_moved_by_the_fit(self):
+        widget = self.make_window()
+        widget.hide()
+        before = widget.pos()
+        widget.move(-5000, -5000)
+        moved = widget.pos()
+        widget._fit_frame_on_screen()
+        self.assertEqual(widget.pos(), moved)
+        self.assertNotEqual(moved, before)
+
+    def test_default_chrome_is_native_on_linux_and_frameless_elsewhere(self):
+        widget = self.make_window(show=False)
+        for platform, expected in (("linux", NativeChrome), ("win32", FramelessChrome),
+                                   ("darwin", FramelessChrome)):
+            with patch("scopesonic.ui.chrome.sys.platform", platform):
+                self.assertIs(type(default_chrome(widget)), expected, platform)
+
+
+class NativePositionTests(PositionTests):
+    """The same placement rules hold with Linux's native Studio frame."""
+    chrome_class = NativeChrome
+
+
+class NativeControlsFitTests(ControlsFitTests):
+    chrome_class = NativeChrome
+
+
+class NativeModeAndSettingsTests(ModeAndSettingsTests):
+    chrome_class = NativeChrome
 
 
 if __name__ == "__main__":

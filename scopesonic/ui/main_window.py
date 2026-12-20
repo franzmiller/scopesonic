@@ -21,6 +21,7 @@ STATS_INTERVAL_MS = 2000
 # Compact and Circular's shared width before either has been sized: Medium.
 DEFAULT_FACE_WIDTH = 280
 NEW_INSTANCE_OFFSET = 40
+FRAME_SETTLE_MS = 150
 STYLE_SHEET = """
     QWidget { background: #101721; color: #dce8f5; font-size: 12px; }
     QComboBox, QPushButton, QDoubleSpinBox { background: #202d3d;
@@ -64,7 +65,9 @@ class ScopeWindow(QtWidgets.QWidget):
 
         self.setWindowTitle(self.title)
         self.chrome = default_chrome(self)
-        self.setWindowFlags(self.chrome.window_flags())
+        saved_mode = settings.value("mode", MODE_STUDIO)
+        self.setWindowFlags(self.chrome.window_flags(saved_mode if saved_mode in MODES
+                                                     else MODE_STUDIO))
         self.chrome.prepare()
         self.resize(740, 340)
         self.setStyleSheet(STYLE_SHEET)
@@ -87,6 +90,9 @@ class ScopeWindow(QtWidgets.QWidget):
 
     def _build_layout(self):
         layout = QtWidgets.QVBoxLayout(self)
+        # change_mode sets this on every switch, but not for the mode a window starts in.
+        margin = self.chrome.studio_margin
+        layout.setContentsMargins(margin, margin, margin, margin)
 
         self.header_widget = QtWidgets.QWidget()
         header = QtWidgets.QHBoxLayout(self.header_widget)
@@ -98,8 +104,14 @@ class ScopeWindow(QtWidgets.QWidget):
         self.freeze = self._header_button("Freeze", header, checkable=True)
         self.controls_button = self._header_button("Controls", header, checkable=True)
         self.controls_button.setChecked(True)
-        self._header_button("—", header).clicked.connect(self.hide_to_tray)
-        self._header_button("×", header).clicked.connect(self.close)
+        minimize = self._header_button("—", header)
+        minimize.clicked.connect(self.hide_to_tray)
+        close = self._header_button("×", header)
+        close.clicked.connect(self.close)
+        if self.chrome.native_title:
+            # The window system's title bar already shows the title and has these buttons.
+            for widget in (title, minimize, close):
+                widget.hide()
         layout.addWidget(self.header_widget)
 
         gestures = FaceGestures(self)
@@ -351,17 +363,23 @@ class ScopeWindow(QtWidgets.QWidget):
         if self.mode_placed_geometry == self.geometry():
             center = self.mode_center
         else:
-            center = QtCore.QPointF(self.x() + self.width() / 2, self.y() + self.height() / 2)
+            # The client area's center, so a title bar added or removed by the new mode
+            # doesn't shift the window.
+            area = self.geometry()
+            center = QtCore.QPointF(area.x() + area.width() / 2, area.y() + area.height() / 2)
         if self.active_mode == MODE_STUDIO:
             self.studio_geometry = self.saveGeometry()
         else:
             self.mode_geometries[self.active_mode] = self.saveGeometry()
             self.face_width = self.width()
         self.active_mode = name
+        # First, so the frame sizes used to place the window below are this mode's own.
+        self.chrome.apply_mode(name)
         studio = name == MODE_STUDIO
         circular = name == MODE_CIRCULAR
         self.clearMask()
-        self.layout().setContentsMargins(*((9, 9, 9, 9) if studio else (0, 0, 0, 0)))
+        margin = self.chrome.studio_margin if studio else 0
+        self.layout().setContentsMargins(margin, margin, margin, margin)
         self.header_widget.setVisible(studio)
         self.footer_widget.setVisible(studio)
         self.controls.setVisible(studio and self.controls_button.isChecked())
@@ -387,10 +405,13 @@ class ScopeWindow(QtWidgets.QWidget):
             self.resize(self.face_size(name, DEFAULT_FACE_WIDTH))
         position = QtCore.QPoint(math.floor(center.x() - self.width() / 2 + 0.5),
                                  math.floor(center.y() - self.height() / 2 + 0.5))
-        self.move(self._on_screen(position))
+        self.setGeometry(QtCore.QRect(self._on_screen(position), self.size()))
+        self.update_mask()
         self.mode_center = center
         self.mode_placed_geometry = self.geometry()
-        self.update_mask()
+        if self.chrome.native_title:
+            # A window system tells the app its frame size a moment after showing the window.
+            QtCore.QTimer.singleShot(FRAME_SETTLE_MS, self._fit_frame_on_screen)
 
     @staticmethod
     def face_size(mode, width):
@@ -400,13 +421,38 @@ class ScopeWindow(QtWidgets.QWidget):
         return QtCore.QSize(width, max(MIN_FACE_HEIGHT, width // 2))
 
     def _on_screen(self, position):
-        """Keep the top-left corner where asked, shifting only to fit on screen."""
+        """Keep the top-left corner where asked, shifting only to fit on screen.
+
+        The window's frame (a native title bar and borders) has to stay on screen too, so
+        the client area keeps clear of the screen edge by the frame's width.
+        """
         middle = position + QtCore.QPoint(self.width() // 2, self.height() // 2)
         screen = QtGui.QGuiApplication.screenAt(middle) or self.screen()
         area = screen.availableGeometry()
-        x = max(area.left(), min(position.x(), area.right() - self.width() + 1))
-        y = max(area.top(), min(position.y(), area.bottom() - self.height() + 1))
+        frame, client = self.frameGeometry(), self.geometry()
+        x = max(area.left() + client.left() - frame.left(),
+                min(position.x(), area.right() - (frame.right() - client.right())
+                    - self.width() + 1))
+        y = max(area.top() + client.top() - frame.top(),
+                min(position.y(), area.bottom() - (frame.bottom() - client.bottom())
+                    - self.height() + 1))
         return QtCore.QPoint(x, y)
+
+    def _fit_frame_on_screen(self):
+        """Nudge the window back if its frame ended up past a screen edge.
+
+        The frame's size is known only after the window system has shown the window, which
+        is after change_mode placed it.
+        """
+        if not self.isVisible() or self.isMinimized():
+            return
+        screen = self.screen()
+        area = screen.availableGeometry()
+        frame = self.frameGeometry()
+        dx = (max(0, area.left() - frame.left()) or min(0, area.right() - frame.right()))
+        dy = (max(0, area.top() - frame.top()) or min(0, area.bottom() - frame.bottom()))
+        if dx or dy:
+            self.move(self.pos() + QtCore.QPoint(dx, dy))
 
     def update_mask(self):
         if self.active_mode == MODE_CIRCULAR:
